@@ -14519,5 +14519,123 @@ let qrState = { kind: 'idle' },
   }
 })();
 </script>
+<!-- --- NÚT TÍCH XANH (✓) CHO ĐIỂM TỐI ĐA KHI LỖI ĐỀ PHẦN I, II, III (ĐỘC LẬP 100%) --- -->
+<style>
+  .kvis-check-btn.always-ok,
+  #keyVisualScreen .kvis-check-btn[aria-pressed="true"] {
+    background: #16a34a !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+  }
+  .kvis-p3-inp.always-ok-inp {
+    color: #16a34a !important;
+    font-weight: 800;
+  }
+</style>
+
+<script>
+(function() {
+  const kvisScreen = document.getElementById('keyVisualScreen');
+  if (!kvisScreen) return;
+
+  function regradeBatchResults(bid, cfgObj) {
+    try {
+      if (typeof gradeAll !== 'function') return;
+      const rawRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
+      if (!Array.isArray(rawRes) || !rawRes.length) return;
+      const r2 = v => Math.round(v * 100) / 100;
+      const cs = {
+        n1: cfgObj.n1, n2: cfgObj.n2, n3: cfgObj.n3,
+        p1: cfgObj.p1, p2: cfgObj.p2, p3: cfgObj.p3,
+        tfLinear: !!cfgObj.tfLinear
+      };
+      let changed = false;
+
+      rawRes.forEach(function(r) {
+        const lid = r.lid || 'l1';
+        if (lid !== bid || !r.ans) return;
+        const code = String(r.md || '').replace(/^0+(?=\d)/, '');
+        const vers = Array.isArray(cfgObj.versions) ? cfgObj.versions : [];
+        const vIdx = vers.findIndex(v => v && v.code && String(v.code).replace(/^0+(?=\d)/, '') === code);
+        const ver = vers[vIdx >= 0 ? vIdx : 0];
+        if (!ver) return;
+
+        const ansCopy = {
+          p1: Array.isArray(r.ans.p1) ? r.ans.p1.map(x => Array.isArray(x) ? x.slice() : x) : [],
+          p2: Array.isArray(r.ans.p2) ? r.ans.p2.map(x => Array.isArray(x) ? x.slice() : x) : [],
+          p3: Array.isArray(r.ans.p3) ? r.ans.p3.slice() : []
+        };
+        if (r.ans.p1 && typeof r.ans.p1.isMatched === 'boolean') {
+          ansCopy.p1.isMatched = r.ans.p1.isMatched;
+        }
+
+        const g = gradeAll(ansCopy, cs, ver);
+        const parts = [g.p1.pts, g.p2.pts, g.p3.pts].map(r2);
+        const tot = r2(g.total);
+        const mx = r2(g.max);
+
+        if (r.total !== tot || r.max !== mx || JSON.stringify(r.parts) !== JSON.stringify(parts)) {
+          r.total = tot;
+          r.max = mx;
+          r.parts = parts;
+          r.cs = cs;
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        localStorage.setItem('omr.results2', JSON.stringify(rawRes));
+      }
+    } catch (e) {}
+  }
+
+  // Đồng bộ trạng thái aria-pressed & ô nhập Phần III khi bật "Luôn đúng" (*)
+  const bodyEl = document.getElementById('kvisBody');
+  if (bodyEl) {
+    const syncVisualChecks = function() {
+      bodyEl.querySelectorAll('.kvis-check-btn').forEach(function(btn) {
+        const isGreen = btn.classList.contains('always-ok');
+        btn.setAttribute('aria-pressed', isGreen ? 'true' : 'false');
+        if (btn.hasAttribute('data-p3-all')) {
+          const row = btn.closest('.kvis-q-row');
+          const inp = row && row.querySelector('.kvis-p3-inp');
+          if (inp) {
+            inp.classList.toggle('always-ok-inp', isGreen);
+            if (isGreen) {
+              inp.disabled = true;
+              inp.value = 'Luôn đúng (điểm tối đa)';
+            } else {
+              inp.disabled = false;
+              if (inp.value === 'Luôn đúng (điểm tối đa)') inp.value = '';
+            }
+          }
+        }
+      });
+    };
+
+    const obs = new MutationObserver(syncVisualChecks);
+    obs.observe(bodyEl, { childList: true, subtree: true });
+    bodyEl.addEventListener('click', function() {
+      setTimeout(syncVisualChecks, 0);
+    }, true);
+  }
+
+  // Cập nhật lại điểm các bài đã chấm trong đợt khi bấm Lưu
+  const saveBtn = document.getElementById('btnKvisSave');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function() {
+      try {
+        const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null');
+        const cfg = JSON.parse(localStorage.getItem('omr.cfg2') || 'null');
+        if (lists && Array.isArray(lists.items) && cfg) {
+          const activeBatch = lists.items.find(x => x.id === lists.active);
+          const bCfg = (activeBatch && activeBatch.cfg) || cfg;
+          regradeBatchResults(lists.active, bCfg);
+        }
+      } catch (e) {}
+    }, true);
+  }
+})();
+</script>
 </body>
 </html>
