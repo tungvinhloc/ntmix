@@ -12561,5 +12561,725 @@ let qrState = { kind: 'idle' },
   margin-top: 1px !important;
 }
 </style>
+<!-- --- TRÌNH SỬA MÃ ĐỀ & ĐÁP ÁN TRỰC QUAN KHI BẤM NÚT ĐÁP ÁN TRONG LỚP (ĐỘC LẬP 100%) --- -->
+<style>
+  .kvis-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 125;
+    background: #f4f5f8;
+    color: #111827;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) {
+      background: #0d0f14;
+      color: #f3f4f6;
+    }
+  }
+  .kvis-screen[hidden] { display: none; }
+
+  .kvis-header {
+    background: #d84315;
+    color: #ffffff;
+    padding: max(12px, env(safe-area-inset-top)) 16px 14px;
+    border-bottom-left-radius: 22px;
+    border-bottom-right-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: none;
+    box-shadow: 0 4px 14px rgba(216, 67, 21, 0.25);
+  }
+  .kvis-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .kvis-back {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex: none;
+  }
+  .kvis-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: #ffffff;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kvis-save-btn {
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: none;
+    background: #ffffff;
+    color: #111827;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    flex: none;
+  }
+  .kvis-save-btn:active { transform: scale(0.96); }
+
+  .kvis-seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: rgba(0, 0, 0, 0.22);
+    border-radius: 999px;
+    padding: 3px;
+  }
+  .kvis-seg-btn {
+    height: 36px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .kvis-seg-btn.active {
+    background: #ffffff;
+    color: #111827;
+  }
+
+  .kvis-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px calc(96px + env(safe-area-inset-bottom, 20px));
+    max-width: 600px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .kvis-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-card {
+      background: #1a1d24;
+      border-color: #272b36;
+      box-shadow: none;
+    }
+  }
+
+  /* Lưới chọn Mã đề kiểu ô tô (Hình 2) */
+  .kvis-code-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 4px;
+    gap: 8px;
+  }
+  .kvis-code-row + .kvis-code-row {
+    border-top: 1px solid #eef0f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-code-row + .kvis-code-row {
+      border-top-color: #272b36;
+    }
+  }
+  .kvis-digit-lbl {
+    width: 24px;
+    font-weight: 800;
+    font-size: 16px;
+    color: #6b7280;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .kvis-cols-wrap {
+    flex: 1;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    gap: 6px;
+  }
+  .kvis-oval {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid #cbd5e1;
+    background: transparent;
+    color: #374151;
+    font-size: 16px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-oval {
+      border-color: #3a4050;
+      color: #d1d5db;
+    }
+  }
+  .kvis-oval.active {
+    background: #d84315;
+    border-color: #d84315;
+    color: #ffffff;
+  }
+
+  /* Ngăn Đáp án (Hình 3, 4, 5) */
+  .kvis-top-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .kvis-code-pill {
+    flex: 1;
+    height: 40px;
+    border-radius: 10px;
+    background: #eef0f4;
+    color: #111827;
+    font-weight: 800;
+    font-size: 17px;
+    letter-spacing: 0.14em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-code-pill {
+      background: #262a34;
+      color: #ffffff;
+    }
+  }
+  .kvis-prog-track {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    overflow: hidden;
+  }
+  .kvis-prog-fill {
+    height: 100%;
+    background: #d84315;
+    border-radius: 999px;
+    transition: width 0.2s ease;
+  }
+  .kvis-sec-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6b7280;
+    margin: 6px 0 -4px 4px;
+  }
+  .kvis-q-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 4px;
+    gap: 8px;
+  }
+  .kvis-q-row + .kvis-q-row {
+    border-top: 1px solid #eef0f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-q-row + .kvis-q-row {
+      border-top-color: #272b36;
+    }
+  }
+  .kvis-q-num {
+    min-width: 34px;
+    font-weight: 800;
+    font-size: 15px;
+    color: #4b5563;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-q-num {
+      color: #9ca3af;
+    }
+  }
+  .kvis-opt-circle {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1.5px solid #cbd5e1;
+    background: transparent;
+    color: #374151;
+    font-size: 15px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-opt-circle {
+      border-color: #3a4050;
+      color: #d1d5db;
+    }
+  }
+  .kvis-opt-circle.sel {
+    background: #d84315;
+    border-color: #d84315;
+    color: #ffffff;
+  }
+  .kvis-check-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: #9ca3af;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex: none;
+  }
+  .kvis-check-btn.always-ok {
+    background: #16a34a;
+  }
+  .kvis-p3-inp {
+    flex: 1;
+    max-width: 210px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid #d1d5db;
+    background: #f3f4f6;
+    color: #111827;
+    font-weight: 800;
+    font-size: 16px;
+    text-align: center;
+    padding: 0 10px;
+    outline: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .kvis-screen:not([data-light='1']) .kvis-p3-inp {
+      background: #262a34;
+      border-color: #383d4d;
+      color: #ffffff;
+    }
+  }
+  .kvis-p3-inp:focus { border-color: #d84315; }
+  .kvis-p3-inp:disabled { opacity: 0.55; }
+</style>
+
+<script>
+(function() {
+  const kvisScreen = document.createElement('div');
+  kvisScreen.className = 'kvis-screen';
+  kvisScreen.id = 'keyVisualScreen';
+  kvisScreen.hidden = true;
+  kvisScreen.setAttribute('role', 'dialog');
+  kvisScreen.setAttribute('aria-modal', 'true');
+  kvisScreen.innerHTML = `
+    <div class="kvis-header">
+      <div class="kvis-top-row">
+        <button type="button" class="kvis-back" id="btnKvisBack" aria-label="Quay lại">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="kvis-title" id="kvisTitle">Mã đề 0208</div>
+        <button type="button" class="kvis-save-btn" id="btnKvisSave">Lưu</button>
+      </div>
+      <div class="kvis-seg" role="tablist">
+        <button type="button" class="kvis-seg-btn" id="kvisTabCode" data-kvis-tab="code">Mã đề</button>
+        <button type="button" class="kvis-seg-btn active" id="kvisTabAns" data-kvis-tab="ans">Đáp án</button>
+      </div>
+    </div>
+    <div class="kvis-body" id="kvisBody"></div>
+  `;
+  document.body.appendChild(kvisScreen);
+
+  let workingBid = null;
+  let workingCfg = null;
+  let activeSub = 'ans'; // 'code' | 'ans'
+
+  function getLists() {
+    try {
+      const l = JSON.parse(localStorage.getItem('omr.lists') || 'null');
+      if (l && Array.isArray(l.items) && l.items.length) return l;
+    } catch (e) {}
+    return { items: [{ id: 'l1', name: 'Lần 1' }], active: 'l1' };
+  }
+  function getCurCfg() {
+    try {
+      return JSON.parse(localStorage.getItem('omr.cfg2') || 'null');
+    } catch (e) { return null; }
+  }
+  function cleanNumStr(s) {
+    return String(s || '').replace(/[−–]/g, '-').replace(/\./g, ',').replace(/[^0-9,\-]/g, '').slice(0, 5);
+  }
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"]/g, c => ({'&':'&','<':'<','>':'>','"':'"'}[c]));
+  }
+
+  function ensureVerShape(v) {
+    const out = Object.assign({ code: '', mcq: [], tf: [], num: [] }, v || {});
+    out.code = String(out.code || '').replace(/\D/g, '').slice(0, 4);
+    out.mcq = new Array(40).fill(null).map((_, i) => {
+      const x = out.mcq[i];
+      if (Array.isArray(x)) return x.slice();
+      return (x === 0 || x === 1 || x === 2 || x === 3) ? [x] : [];
+    });
+    out.tf = new Array(8).fill(null).map((_, q) => {
+      const row = Array.isArray(out.tf[q]) ? out.tf[q] : [];
+      return [0, 1, 2, 3].map(r => row[r] || null);
+    });
+    out.num = new Array(6).fill('').map((_, q) => out.num[q] || '');
+    return out;
+  }
+
+  function getActiveVer() {
+    if (!workingCfg.versions || !workingCfg.versions.length) {
+      workingCfg.versions = [ensureVerShape({ code: '0201' })];
+    }
+    const idx = Math.min(Math.max(workingCfg.active | 0, 0), workingCfg.versions.length - 1);
+    workingCfg.versions[idx] = ensureVerShape(workingCfg.versions[idx]);
+    return workingCfg.versions[idx];
+  }
+
+  function countAnswered() {
+    const ver = getActiveVer();
+    const n1 = workingCfg.n1 || 0;
+    const n2 = workingCfg.n2 || 0;
+    const n3 = workingCfg.n3 || 0;
+    let done = 0;
+
+    for (let i = 0; i < n1; i++) {
+      const m = ver.mcq[i];
+      if (Array.isArray(m) && m.length > 0) done++;
+    }
+    for (let q = 0; q < n2; q++) {
+      const row = ver.tf[q];
+      if (row && row.every(v => v === 'D' || v === 'S' || v === 'DS')) done++;
+    }
+    for (let q = 0; q < n3; q++) {
+      if (String(ver.num[q] || '').trim() !== '') done++;
+    }
+    return { done: done, total: n1 + n2 + n3 };
+  }
+
+  function updateHeaderTitle() {
+    const ver = getActiveVer();
+    document.getElementById('kvisTitle').textContent = 'Mã đề ' + (ver.code || '----');
+  }
+
+  function renderKvis() {
+    updateHeaderTitle();
+    document.getElementById('kvisTabCode').classList.toggle('active', activeSub === 'code');
+    document.getElementById('kvisTabAns').classList.toggle('active', activeSub === 'ans');
+
+    const body = document.getElementById('kvisBody');
+    const ver = getActiveVer();
+
+    if (activeSub === 'code') {
+      const cols = 4;
+      const digits = ver.code.padEnd(cols, ' ').split('');
+      let rowsHtml = '';
+      for (let d = 0; d <= 9; d++) {
+        let circles = '';
+        for (let c = 0; c < cols; c++) {
+          const isSel = digits[c] === String(d);
+          circles += `<button type="button" class="kvis-oval ${isSel ? 'active' : ''}" data-d-row="${d}" data-d-col="${c}">${d}</button>`;
+        }
+        rowsHtml += `
+          <div class="kvis-code-row">
+            <span class="kvis-digit-lbl">${d}</span>
+            <div class="kvis-cols-wrap">${circles}</div>
+          </div>
+        `;
+      }
+      body.innerHTML = `<div class="kvis-card">${rowsHtml}</div>`;
+
+      body.querySelectorAll('[data-d-row]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          const d = this.dataset.dRow;
+          const c = parseInt(this.dataset.dCol, 10);
+          const arr = ver.code.padEnd(cols, '0').split('');
+          arr[c] = (arr[c] === d) ? '0' : d;
+          ver.code = arr.join('').trim();
+          renderKvis();
+        });
+      });
+      return;
+    }
+
+    // Ngăn Đáp án (giống Hình 3, 4, 5)
+    const prog = countAnswered();
+    const pct = prog.total > 0 ? Math.min(100, Math.round((prog.done / prog.total) * 100)) : 0;
+
+    let html = `
+      <div class="kvis-card" style="display: flex; flex-direction: column; gap: 12px;">
+        <div class="kvis-top-meta">
+          <span style="font-size: 16px; font-weight: 700;">Mã đề</span>
+          <div class="kvis-code-pill" id="kvisJumpCode" title="Bấm để chọn mã đề bằng ô tô">${escHtml(ver.code || '0201')}</div>
+        </div>
+        <div class="kvis-top-meta">
+          <span style="font-size: 15px; font-weight: 700;">Đã nhập</span>
+          <div class="kvis-prog-track"><div class="kvis-prog-fill" style="width: ${pct}%;"></div></div>
+          <span style="font-size: 15px; font-weight: 800; color: #d84315; font-variant-numeric: tabular-nums;">${prog.done}/${prog.total} câu</span>
+        </div>
+      </div>
+
+      <div class="kvis-card" style="display: flex; flex-direction: column; gap: 8px;">
+        <div style="font-size: 15.5px; font-weight: 800;">Cột ✓ · cho điểm tự động</div>
+        <div style="display: flex; align-items: center; gap: 16px; font-size: 14.5px; font-weight: 700; margin-top: 2px;">
+          <span style="display: inline-flex; align-items: center; gap: 6px;">
+            <span style="width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #6b7280; color: #6b7280; display: grid; place-items: center; font-size: 12px;">✓</span>
+            Theo đáp án
+          </span>
+          <span style="display: inline-flex; align-items: center; gap: 6px;">
+            <span style="width: 22px; height: 22px; border-radius: 50%; background: #16a34a; color: #fff; display: grid; place-items: center; font-size: 12px;">✓</span>
+            Luôn đúng
+          </span>
+        </div>
+        <div style="font-size: 13.5px; color: #6b7280; line-height: 1.45;">Bật khi câu có lỗi đề: mọi bài được điểm câu này.</div>
+      </div>
+    `;
+
+    // Phần I
+    const n1 = workingCfg.n1 || 0;
+    if (n1 > 0) {
+      html += `<div class="kvis-sec-title">PHẦN I · CÂU 1–${n1}</div><div class="kvis-card">`;
+      const opts = ['A', 'B', 'C', 'D'];
+      for (let q = 0; q < n1; q++) {
+        const selArr = Array.isArray(ver.mcq[q]) ? ver.mcq[q] : [];
+        const isAll4 = selArr.length === 4;
+        let circlesHtml = '';
+        for (let o = 0; o < 4; o++) {
+          const on = selArr.indexOf(o) >= 0;
+          circlesHtml += `<button type="button" class="kvis-opt-circle ${on ? 'sel' : ''}" data-p1-q="${q}" data-p1-o="${o}">${opts[o]}</button>`;
+        }
+        html += `
+          <div class="kvis-q-row">
+            <span class="kvis-q-num">${q + 1}</span>
+            <div class="kvis-cols-wrap">${circlesHtml}</div>
+            <button type="button" class="kvis-check-btn ${isAll4 ? 'always-ok' : ''}" data-p1-all="${q}" title="Luôn đúng cho câu này">✓</button>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+
+    // Phần II
+    const n2 = workingCfg.n2 || 0;
+    if (n2 > 0) {
+      html += `<div class="kvis-sec-title">PHẦN II · CÂU 1–${n2}</div><div class="kvis-card">`;
+      const subs = ['a', 'b', 'c', 'd'];
+      for (let q = 0; q < n2; q++) {
+        for (let r = 0; r < 4; r++) {
+          const curVal = ver.tf[q][r];
+          const dSel = curVal === 'D' || curVal === 'DS';
+          const sSel = curVal === 'S' || curVal === 'DS';
+          const alwaysOk = curVal === 'DS';
+          html += `
+            <div class="kvis-q-row">
+              <span class="kvis-q-num">${q + 1}${subs[r]}</span>
+              <div style="display: flex; align-items: center; gap: 14px;">
+                <button type="button" class="kvis-opt-circle ${dSel ? 'sel' : ''}" data-p2-q="${q}" data-p2-r="${r}" data-p2-v="D">Đ</button>
+                <button type="button" class="kvis-opt-circle ${sSel ? 'sel' : ''}" data-p2-q="${q}" data-p2-r="${r}" data-p2-v="S">S</button>
+              </div>
+              <button type="button" class="kvis-check-btn ${alwaysOk ? 'always-ok' : ''}" data-p2-all-q="${q}" data-p2-all-r="${r}" title="Luôn đúng cho ý này">✓</button>
+            </div>
+          `;
+        }
+      }
+      html += `</div>`;
+    }
+
+    // Phần III
+    const n3 = workingCfg.n3 || 0;
+    if (n3 > 0) {
+      html += `<div class="kvis-sec-title">PHẦN III · TRẢ LỜI NGẮN</div><div class="kvis-card">`;
+      for (let q = 0; q < n3; q++) {
+        const val = ver.num[q] || '';
+        const isStar = val === '*';
+        html += `
+          <div class="kvis-q-row">
+            <span class="kvis-q-num">${q + 1}</span>
+            <input type="text" class="kvis-p3-inp" data-p3-q="${q}" value="${escHtml(isStar ? '' : val)}" placeholder="${isStar ? 'Luôn đúng' : 'Nhập số'}" ${isStar ? 'disabled' : ''}>
+            <button type="button" class="kvis-check-btn ${isStar ? 'always-ok' : ''}" data-p3-all="${q}" title="Luôn đúng cho câu này">✓</button>
+          </div>
+        `;
+      }
+      html += `</div>`;
+    }
+
+    body.innerHTML = html;
+
+    // Gắn sự kiện tương tác
+    const jumpCode = document.getElementById('kvisJumpCode');
+    if (jumpCode) {
+      jumpCode.addEventListener('click', function() {
+        activeSub = 'code';
+        renderKvis();
+      });
+    }
+
+    body.querySelectorAll('[data-p1-q]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const q = parseInt(this.dataset.p1Q, 10);
+        const o = parseInt(this.dataset.p1O, 10);
+        const arr = Array.isArray(ver.mcq[q]) ? ver.mcq[q].slice() : [];
+        const pos = arr.indexOf(o);
+        if (pos >= 0) arr.splice(pos, 1);
+        else arr.push(o);
+        arr.sort((a, b) => a - b);
+        ver.mcq[q] = arr;
+        renderKvis();
+      });
+    });
+
+    body.querySelectorAll('[data-p1-all]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const q = parseInt(this.dataset.p1All, 10);
+        const cur = Array.isArray(ver.mcq[q]) ? ver.mcq[q] : [];
+        ver.mcq[q] = (cur.length === 4) ? [] : [0, 1, 2, 3];
+        renderKvis();
+      });
+    });
+
+    body.querySelectorAll('[data-p2-q]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const q = parseInt(this.dataset.p2Q, 10);
+        const r = parseInt(this.dataset.p2R, 10);
+        const v = this.dataset.p2V;
+        ver.tf[q][r] = (ver.tf[q][r] === v) ? null : v;
+        renderKvis();
+      });
+    });
+
+    body.querySelectorAll('[data-p2-all-q]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const q = parseInt(this.dataset.p2AllQ, 10);
+        const r = parseInt(this.dataset.p2AllR, 10);
+        ver.tf[q][r] = (ver.tf[q][r] === 'DS') ? null : 'DS';
+        renderKvis();
+      });
+    });
+
+    body.querySelectorAll('[data-p3-q]').forEach(function(inp) {
+      inp.addEventListener('change', function() {
+        const q = parseInt(this.dataset.p3Q, 10);
+        ver.num[q] = cleanNumStr(this.value);
+        renderKvis();
+      });
+    });
+
+    body.querySelectorAll('[data-p3-all]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const q = parseInt(this.dataset.p3All, 10);
+        ver.num[q] = (ver.num[q] === '*') ? '' : '*';
+        renderKvis();
+      });
+    });
+  }
+
+  function openKeyVisualForBatch(bid) {
+    const lists = getLists();
+    const item = lists.items.find(x => x.id === bid);
+    const curCfg = getCurCfg();
+    const baseCfg = (item && item.cfg) || curCfg || {
+      v: 2, sheet: 'bgd25', n1: 12, n2: 2, n3: 4, p1: 0.25, p2: 1, p3: 0.5, thr: 0.08, td: 1, active: 0, versions: [{ code: '0201' }]
+    };
+    workingBid = bid;
+    workingCfg = JSON.parse(JSON.stringify(baseCfg));
+    activeSub = 'ans';
+    renderKvis();
+    kvisScreen.hidden = false;
+  }
+
+  // Nút quay lui `<` ở phần trước (màn hình chi tiết bài chấm)
+  document.getElementById('btnKvisBack').addEventListener('click', function() {
+    kvisScreen.hidden = true;
+  });
+
+  document.getElementById('kvisTabCode').addEventListener('click', function() {
+    activeSub = 'code';
+    renderKvis();
+  });
+  document.getElementById('kvisTabAns').addEventListener('click', function() {
+    activeSub = 'ans';
+    renderKvis();
+  });
+
+  // Nút Lưu: lưu bộ đáp án vào đúng bài kiểm tra đó & kích hoạt làm bài đang chọn
+  document.getElementById('btnKvisSave').addEventListener('click', function() {
+    if (!workingCfg) return;
+    workingCfg.versions = (workingCfg.versions || []).map(v => {
+      const s = ensureVerShape(v);
+      s.mcq = s.mcq.map(arr => (!arr || !arr.length) ? null : (arr.length === 1 ? arr[0] : arr));
+      return s;
+    });
+
+    const lists = getLists();
+    const idx = lists.items.findIndex(x => x.id === workingBid);
+    if (idx >= 0) {
+      lists.items[idx].cfg = JSON.parse(JSON.stringify(workingCfg));
+      lists.active = workingBid;
+      localStorage.setItem('omr.lists', JSON.stringify(lists));
+    }
+    localStorage.setItem('omr.cfg2', JSON.stringify(workingCfg));
+    kvisScreen.hidden = true;
+    sessionStorage.setItem('ntmix.openTab', 'classes');
+    location.reload();
+  });
+
+  // Lắng nghe khi bấm nút "Đáp án" trên màn hình chi tiết bài chấm của lớp học
+  document.addEventListener('click', function(e) {
+    const actBtn = e.target.closest('#thubActKey');
+    if (!actBtn) return;
+    const hub = document.getElementById('testHubScreen');
+    if (!hub || hub.hidden) return;
+
+    // Tìm bid của bài đang mở từ các thẻ trong danh sách kiểm tra của lớp
+    let bid = null;
+    const activeCard = document.querySelector('#clsDetailBody .cls-test-card[data-last-bid]');
+    if (activeCard) bid = activeCard.dataset.lastBid;
+
+    if (!bid) {
+      const lists = getLists();
+      const titleTxt = (document.getElementById('thubTitle') && document.getElementById('thubTitle').textContent || '').trim();
+      const found = lists.items.find(x => (x.name || '').trim() === titleTxt);
+      bid = found ? found.id : lists.active;
+    }
+
+    if (bid) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      openKeyVisualForBatch(bid);
+    }
+  }, true);
+
+  // Ghi nhớ bid khi chạm vào thẻ bài kiểm tra trong lớp
+  const clsBody = document.getElementById('clsDetailBody');
+  if (clsBody) {
+    clsBody.addEventListener('click', function(e) {
+      const card = e.target.closest('.cls-test-card');
+      if (!card) return;
+      const refBtn = card.querySelector('button[data-bid]');
+      if (refBtn) {
+        clsBody.querySelectorAll('.cls-test-card').forEach(c => c.removeAttribute('data-last-bid'));
+        card.dataset.lastBid = refBtn.getAttribute('data-bid');
+      }
+    }, true);
+  }
+})();
+</script>
 </body>
 </html>
