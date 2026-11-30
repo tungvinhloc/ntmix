@@ -14221,5 +14221,185 @@ let qrState = { kind: 'idle' },
   }
 })();
 </script>
+<!-- --- QUÉT MÃ QR ĐÁP ÁN TRỰC TIẾP QUA CAMERA MỌI TRÌNH DUYỆT (ĐỘC LẬP 100%) --- -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script>
+(function() {
+  const qrCam = document.getElementById('klistQrCam');
+  const qrVid = document.getElementById('klistQrVideo');
+  const qrBtn = document.getElementById('btnKlistQr');
+  const qrMsg = document.getElementById('klistQrStatusMsg');
+  if (!qrCam || !qrVid || !qrBtn) return;
+
+  const snapCv = document.createElement('canvas');
+  const snapCtx = snapCv.getContext('2d', { willReadFrequently: true });
+  let loopId = null;
+  let scanning = false;
+
+  function applyQrTextToActiveBatch(rawText) {
+    const txt = String(rawText || '').trim();
+    if (!txt) return;
+
+    const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null') || { items: [], active: 'l1' };
+    const curCfg = JSON.parse(localStorage.getItem('omr.cfg2') || 'null') || {
+      v: 2, sheet: 'bgd25', n1: 12, n2: 4, n3: 6, p1: 0.25, p2: 1, p3: 0.5, thr: 0.08, td: 1, active: 0, versions: []
+    };
+    const activeBatch = lists.items.find(x => x.id === lists.active);
+    const targetCfg = JSON.parse(JSON.stringify((activeBatch && activeBatch.cfg) || curCfg));
+    if (!Array.isArray(targetCfg.versions)) targetCfg.versions = [];
+
+    let parsedVersions = [];
+    if (txt.startsWith('{') || txt.startsWith('[')) {
+      try {
+        const obj = JSON.parse(txt);
+        const listArr = Array.isArray(obj) ? obj : (Array.isArray(obj.versions) ? obj.versions : [obj]);
+        listArr.forEach(item => {
+          if (!item) return;
+          const code = String(item.code || item.made || item.id || '').replace(/\D/g, '').slice(0, 4);
+          const mcqRaw = Array.isArray(item.mcq) ? item.mcq : (typeof item.p1 === 'string' ? item.p1.toUpperCase().match(/[A-D]/g) || [] : []);
+          const mcq = new Array(40).fill(null).map((_, i) => {
+            const v = mcqRaw[i];
+            if (typeof v === 'number') return v;
+            if (typeof v === 'string' && 'ABCD'.indexOf(v.toUpperCase()) >= 0) return 'ABCD'.indexOf(v.toUpperCase());
+            return null;
+          });
+          const tfRaw = Array.isArray(item.tf) ? item.tf : [];
+          const tf = new Array(8).fill(null).map((_, q) => {
+            const rArr = Array.isArray(tfRaw[q]) ? tfRaw[q] : [];
+            return [0, 1, 2, 3].map(r => rArr[r] || null);
+          });
+          const numRaw = Array.isArray(item.num) ? item.num : [];
+          const num = new Array(6).fill('').map((_, q) => numRaw[q] != null ? String(numRaw[q]) : '');
+          parsedVersions.push({ code: code, mcq: mcq, tf: tf, num: num });
+        });
+      } catch (e) {}
+    }
+
+    if (!parsedVersions.length) {
+      const parts = txt.split('|');
+      let ansBody = txt;
+      let codeVal = '';
+      if (parts.length > 1) {
+        codeVal = parts[0].replace(/\D/g, '').slice(0, 4);
+        ansBody = parts.slice(1).join('|');
+      } else {
+        const mCode = txt.match(/M[ĐD]\s*[:=]?\s*(\d{3,4})/i);
+        if (mCode) codeVal = mCode[1].slice(0, 4);
+      }
+
+      const mcq = new Array(40).fill(null);
+      const p1Matches = ansBody.toUpperCase().match(/[A-D]/g) || [];
+      const n1 = targetCfg.n1 || 12;
+      for (let q = 0; q < Math.min(n1, p1Matches.length); q++) {
+        mcq[q] = 'ABCD'.indexOf(p1Matches[q]);
+      }
+
+      const tf = new Array(8).fill(null).map(() => [null, null, null, null]);
+      const p2Seg = parts[2] || ansBody;
+      const p2Matches = p2Seg.replace(/đ/gi, 'Đ').toUpperCase().match(/[ĐDS]/g) || [];
+      const n2 = targetCfg.n2 || 0;
+      for (let idx = 0; idx < Math.min(n2 * 4, p2Matches.length); idx++) {
+        const ch = p2Matches[idx];
+        tf[Math.floor(idx / 4)][idx % 4] = (ch === 'S') ? 'S' : 'D';
+      }
+
+      const num = new Array(6).fill('');
+      if (parts.length >= 4) {
+        const numTokens = parts[3].trim().split(/\s+/).filter(Boolean);
+        const n3 = targetCfg.n3 || 0;
+        for (let q = 0; q < Math.min(n3, numTokens.length); q++) {
+          num[q] = numTokens[q];
+        }
+      }
+
+      parsedVersions.push({
+        code: codeVal || String(201 + targetCfg.versions.length).padStart(4, '0'),
+        mcq: mcq,
+        tf: tf,
+        num: num
+      });
+    }
+
+    parsedVersions.forEach(nv => {
+      const existsIdx = nv.code ? targetCfg.versions.findIndex(v => String(v.code || '') === nv.code) : -1;
+      if (existsIdx >= 0) targetCfg.versions[existsIdx] = nv;
+      else targetCfg.versions.unshift(nv);
+    });
+
+    targetCfg.active = 0;
+    if (activeBatch) {
+      activeBatch.cfg = JSON.parse(JSON.stringify(targetCfg));
+      localStorage.setItem('omr.lists', JSON.stringify(lists));
+    }
+    localStorage.setItem('omr.cfg2', JSON.stringify(targetCfg));
+    sessionStorage.setItem('ntmix.openKeyListBid', lists.active);
+    location.reload();
+  }
+
+  function stopLoop() {
+    scanning = false;
+    if (loopId) {
+      clearTimeout(loopId);
+      loopId = null;
+    }
+  }
+
+  async function scanLoop() {
+    if (!scanning || qrCam.hidden) return;
+    try {
+      if (qrVid.readyState >= 2 && qrVid.videoWidth > 0 && qrVid.videoHeight > 0) {
+        const maxDim = 720;
+        const scale = Math.min(1, maxDim / Math.max(qrVid.videoWidth, qrVid.videoHeight));
+        const cw = Math.round(qrVid.videoWidth * scale);
+        const ch = Math.round(qrVid.videoHeight * scale);
+        if (snapCv.width !== cw || snapCv.height !== ch) {
+          snapCv.width = cw;
+          snapCv.height = ch;
+        }
+        snapCtx.drawImage(qrVid, 0, 0, cw, ch);
+
+        if (typeof window.jsQR === 'function') {
+          const imgData = snapCtx.getImageData(0, 0, cw, ch);
+          const code = window.jsQR(imgData.data, cw, ch, { inversionAttempts: 'attemptBoth' });
+          if (code && code.data) {
+            stopLoop();
+            if (qrMsg) qrMsg.textContent = 'Đã quét được mã QR! Đang nạp đáp án...';
+            applyQrTextToActiveBatch(code.data);
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+    loopId = setTimeout(scanLoop, 140);
+  }
+
+  qrBtn.addEventListener('click', function() {
+    if (qrMsg) qrMsg.textContent = 'Đưa mã QR vào giữa khung hình...';
+    scanning = true;
+    setTimeout(function() {
+      if (typeof window.jsQR !== 'function' && qrMsg) {
+        qrMsg.textContent = 'Đang tải bộ quét QR... Thầy có thể dán chuỗi QR bên dưới nếu mạng chậm.';
+      }
+      scanLoop();
+    }, 250);
+  });
+
+  const closeBtn = document.getElementById('btnCloseKlistQrCam');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', stopLoop);
+  }
+
+  const manualBtn = document.getElementById('btnApplyKlistQrManual');
+  if (manualBtn) {
+    manualBtn.addEventListener('click', function() {
+      const inp = document.getElementById('klistQrManualInp');
+      if (inp && inp.value.trim()) {
+        stopLoop();
+        applyQrTextToActiveBatch(inp.value.trim());
+      }
+    });
+  }
+})();
+</script>
 </body>
 </html>
