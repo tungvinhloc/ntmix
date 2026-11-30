@@ -12561,12 +12561,237 @@ let qrState = { kind: 'idle' },
   margin-top: 1px !important;
 }
 </style>
-<!-- --- TRÌNH SỬA MÃ ĐỀ & ĐÁP ÁN TRỰC QUAN KHI BẤM NÚT ĐÁP ÁN TRONG LỚP (ĐỘC LẬP 100%) --- -->
+<!-- --- QUẢN LÝ DANH SÁCH MÃ ĐỀ (QR / EXCEL / THÊM / TÌM KIẾM) & CHI TIẾT MÃ ĐỀ (ĐỘC LẬP 100%) --- -->
 <style>
+  .klist-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 124;
+    background: #f4f5f8;
+    color: #111827;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  @media (prefers-color-scheme: dark) {
+    .klist-screen:not([data-light='1']) {
+      background: #0d0f14;
+      color: #f3f4f6;
+    }
+  }
+  .klist-screen[hidden] { display: none; }
+
+  .klist-header {
+    background: #d84315;
+    color: #ffffff;
+    padding: max(12px, env(safe-area-inset-top)) 14px 14px;
+    border-bottom-left-radius: 22px;
+    border-bottom-right-radius: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: none;
+    box-shadow: 0 4px 14px rgba(216, 67, 21, 0.25);
+  }
+  .klist-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .klist-back {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex: none;
+  }
+  .klist-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+  .klist-tools {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.22);
+    padding: 2px 4px;
+    gap: 2px;
+    flex: none;
+  }
+  .klist-tool-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .klist-tool-btn:active {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .klist-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 16px calc(110px + env(safe-area-inset-bottom, 20px));
+    max-width: 600px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .klist-count-lbl {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6b7280;
+    margin-left: 4px;
+  }
+  .klist-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    .klist-screen:not([data-light='1']) .klist-card {
+      background: #1a1d24;
+      border-color: #272b36;
+      box-shadow: none;
+    }
+  }
+  .klist-row {
+    width: 100%;
+    padding: 14px 16px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    cursor: pointer;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  .klist-row:active {
+    background: rgba(216, 67, 21, 0.08);
+  }
+  .klist-row + .klist-row {
+    border-top: 1px solid #eef0f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    .klist-screen:not([data-light='1']) .klist-row + .klist-row {
+      border-top-color: #272b36;
+    }
+  }
+  .klist-badge {
+    min-width: 54px;
+    height: 36px;
+    padding: 0 8px;
+    border-radius: 10px;
+    background: rgba(216, 67, 21, 0.14);
+    color: #d84315;
+    font-weight: 800;
+    font-size: 15px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .klist-row-name {
+    flex: 1;
+    font-size: 17px;
+    font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .klist-row-arr {
+    color: #9ca3af;
+    font-size: 20px;
+    font-weight: 700;
+    flex: none;
+  }
+  .klist-hold-hint {
+    text-align: center;
+    font-size: 13.5px;
+    color: #6b7280;
+    margin-top: 4px;
+  }
+
+  .klist-bottom {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 125;
+    padding: 10px 16px max(16px, env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, rgba(244, 245, 248, 0.94) 28%);
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .klist-screen:not([data-light='1']) .klist-bottom {
+      background: linear-gradient(transparent, rgba(13, 15, 20, 0.94) 28%);
+    }
+  }
+  .klist-search {
+    width: 100%;
+    max-width: 600px;
+    height: 50px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px;
+    color: #6b7280;
+    pointer-events: auto;
+  }
+  @media (prefers-color-scheme: dark) {
+    .klist-screen:not([data-light='1']) .klist-search {
+      background: #1e212a;
+      border-color: #2e3340;
+      color: #9ca3af;
+    }
+  }
+  .klist-search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    outline: none;
+  }
+
+  /* Màn hình chi tiết mã đề (Hình 2) */
   .kvis-screen {
     position: fixed;
     inset: 0;
-    z-index: 125;
+    z-index: 132;
     background: #f4f5f8;
     color: #111827;
     display: flex;
@@ -12580,7 +12805,6 @@ let qrState = { kind: 'idle' },
     }
   }
   .kvis-screen[hidden] { display: none; }
-
   .kvis-header {
     background: #d84315;
     color: #ffffff;
@@ -12633,7 +12857,6 @@ let qrState = { kind: 'idle' },
     flex: none;
   }
   .kvis-save-btn:active { transform: scale(0.96); }
-
   .kvis-seg {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -12656,7 +12879,6 @@ let qrState = { kind: 'idle' },
     background: #ffffff;
     color: #111827;
   }
-
   .kvis-body {
     flex: 1;
     overflow-y: auto;
@@ -12682,8 +12904,6 @@ let qrState = { kind: 'idle' },
       box-shadow: none;
     }
   }
-
-  /* Lưới chọn Mã đề kiểu ô tô (Hình 2) */
   .kvis-code-row {
     display: flex;
     align-items: center;
@@ -12691,13 +12911,9 @@ let qrState = { kind: 'idle' },
     padding: 10px 4px;
     gap: 8px;
   }
-  .kvis-code-row + .kvis-code-row {
-    border-top: 1px solid #eef0f4;
-  }
+  .kvis-code-row + .kvis-code-row { border-top: 1px solid #eef0f4; }
   @media (prefers-color-scheme: dark) {
-    .kvis-screen:not([data-light='1']) .kvis-code-row + .kvis-code-row {
-      border-top-color: #272b36;
-    }
+    .kvis-screen:not([data-light='1']) .kvis-code-row + .kvis-code-row { border-top-color: #272b36; }
   }
   .kvis-digit-lbl {
     width: 24px;
@@ -12739,8 +12955,6 @@ let qrState = { kind: 'idle' },
     border-color: #d84315;
     color: #ffffff;
   }
-
-  /* Ngăn Đáp án (Hình 3, 4, 5) */
   .kvis-top-meta {
     display: flex;
     align-items: center;
@@ -12795,13 +13009,10 @@ let qrState = { kind: 'idle' },
     padding: 9px 4px;
     gap: 8px;
   }
-  .kvis-q-row + .kvis-q-row {
-    border-top: 1px solid #eef0f4;
-  }
+  .kvis-q-row + .klist-row,
+  .kvis-q-row + .kvis-q-row { border-top: 1px solid #eef0f4; }
   @media (prefers-color-scheme: dark) {
-    .kvis-screen:not([data-light='1']) .kvis-q-row + .kvis-q-row {
-      border-top-color: #272b36;
-    }
+    .kvis-screen:not([data-light='1']) .kvis-q-row + .kvis-q-row { border-top-color: #272b36; }
   }
   .kvis-q-num {
     min-width: 34px;
@@ -12811,9 +13022,7 @@ let qrState = { kind: 'idle' },
     font-variant-numeric: tabular-nums;
   }
   @media (prefers-color-scheme: dark) {
-    .kvis-screen:not([data-light='1']) .kvis-q-num {
-      color: #9ca3af;
-    }
+    .kvis-screen:not([data-light='1']) .kvis-q-num { color: #9ca3af; }
   }
   .kvis-opt-circle {
     width: 38px;
@@ -12851,9 +13060,7 @@ let qrState = { kind: 'idle' },
     cursor: pointer;
     flex: none;
   }
-  .kvis-check-btn.always-ok {
-    background: #16a34a;
-  }
+  .kvis-check-btn.always-ok { background: #16a34a; }
   .kvis-p3-inp {
     flex: 1;
     max-width: 210px;
@@ -12877,10 +13084,107 @@ let qrState = { kind: 'idle' },
   }
   .kvis-p3-inp:focus { border-color: #d84315; }
   .kvis-p3-inp:disabled { opacity: 0.55; }
+
+  /* Popup nhập nhanh / dán đáp án / Excel / QR */
+  .kpop-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 145;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .kpop-bg[hidden] { display: none; }
+  .kpop-box {
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    color: #111827;
+    border-radius: 20px;
+    padding: 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  }
+  @media (prefers-color-scheme: dark) {
+    .klist-screen:not([data-light='1']) ~ .kpop-bg .kpop-box {
+      background: #1e212a;
+      color: #f3f4f6;
+      border: 1px solid #323644;
+    }
+  }
+  .kpop-ta {
+    width: 100%;
+    min-height: 92px;
+    border-radius: 12px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: inherit;
+    padding: 10px 12px;
+    font-size: 14px;
+    resize: vertical;
+    outline: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .klist-screen:not([data-light='1']) ~ .kpop-bg .kpop-ta {
+      background: #262a34;
+      border-color: #383d4d;
+    }
+  }
 </style>
 
 <script>
 (function() {
+  // 1. Màn hình danh sách mã đề (khi bấm Đáp án ở chi tiết bài chấm)
+  const klistScreen = document.createElement('div');
+  klistScreen.className = 'klist-screen';
+  klistScreen.id = 'keyListScreen';
+  klistScreen.hidden = true;
+  klistScreen.setAttribute('role', 'dialog');
+  klistScreen.setAttribute('aria-modal', 'true');
+  klistScreen.innerHTML = `
+    <div class="klist-header">
+      <div class="klist-left">
+        <button type="button" class="klist-back" id="btnKlistBack" aria-label="Quay lại">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="klist-title">Đáp án</div>
+      </div>
+      <div class="klist-tools">
+        <button type="button" class="klist-tool-btn" id="btnKlistExcel" title="Nhập đáp án từ file Excel / Dán nhanh" aria-label="Nhập Excel hoặc dán đáp án">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </button>
+        <button type="button" class="klist-tool-btn" id="btnKlistQr" title="Nhập đáp án bằng mã QR" aria-label="Quét hoặc nhập mã QR">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+        </button>
+        <button type="button" class="klist-tool-btn" id="btnKlistAdd" title="Thêm mã đề mới" aria-label="Thêm mã đề">+</button>
+        <button type="button" class="klist-tool-btn" id="btnKlistSort" title="Đảo thứ tự mã đề" aria-label="Sắp xếp">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>
+        </button>
+        <button type="button" class="klist-tool-btn" id="btnKlistMore" title="Tuỳ chọn" aria-label="Tuỳ chọn">⋯</button>
+      </div>
+    </div>
+
+    <div class="klist-scroll">
+      <div class="klist-count-lbl" id="klistCountLbl">0 MÃ ĐỀ</div>
+      <div class="klist-card" id="klistItemsHost"></div>
+      <div class="klist-hold-hint">Nhấn giữ một mã đề để xoá.</div>
+    </div>
+
+    <div class="klist-bottom">
+      <div class="klist-search">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input id="klistSearchInp" type="search" placeholder="Tìm kiếm" autocomplete="off">
+      </div>
+    </div>
+    <input type="file" id="klistExcelInput" accept=".xlsx,.xls,.csv" hidden>
+  `;
+  document.body.appendChild(klistScreen);
+
+  // 2. Màn hình chi tiết mã đề (chỉ mở khi bấm vào 1 mã đề trong danh sách)
   const kvisScreen = document.createElement('div');
   kvisScreen.className = 'kvis-screen';
   kvisScreen.id = 'keyVisualScreen';
@@ -12905,9 +13209,33 @@ let qrState = { kind: 'idle' },
   `;
   document.body.appendChild(kvisScreen);
 
+  // 3. Popup nhập nhanh / dán đáp án hoặc chuỗi QR
+  const kpopBg = document.createElement('div');
+  kpopBg.className = 'kpop-bg';
+  kpopBg.id = 'kpopModal';
+  kpopBg.hidden = true;
+  kpopBg.innerHTML = `
+    <div class="kpop-box">
+      <div style="font-size: 18px; font-weight: 800;" id="kpopTitle">Nhập đáp án</div>
+      <div style="font-size: 13px; color: #6b7280; line-height: 1.45;" id="kpopDesc"></div>
+      <textarea class="kpop-ta" id="kpopTextarea" placeholder=""></textarea>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" id="btnKpopPickFile" style="flex: 1; height: 42px; border-radius: 10px; border: 1.5px dashed #d84315; background: transparent; color: #d84315; font-weight: 700; font-size: 13.5px; cursor: pointer;">Chọn file Excel (.xlsx)</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px;">
+        <button type="button" id="btnKpopCancel" style="height: 44px; border-radius: 999px; border: none; background: #e5e7eb; color: #111827; font-weight: 700; cursor: pointer;">Huỷ</button>
+        <button type="button" id="btnKpopApply" style="height: 44px; border-radius: 999px; border: none; background: #d84315; color: #ffffff; font-weight: 800; cursor: pointer;">Áp dụng</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(kpopBg);
+
   let workingBid = null;
   let workingCfg = null;
+  let listSortAsc = true;
+  let activeVerIdx = 0;
   let activeSub = 'ans'; // 'code' | 'ans'
+  let popMode = 'excel'; // 'excel' | 'qr'
 
   function getLists() {
     try {
@@ -12944,13 +13272,138 @@ let qrState = { kind: 'idle' },
     return out;
   }
 
-  function getActiveVer() {
-    if (!workingCfg.versions || !workingCfg.versions.length) {
+  function ensureWorkingCfg() {
+    if (!workingCfg) return;
+    if (!Array.isArray(workingCfg.versions) || !workingCfg.versions.length) {
       workingCfg.versions = [ensureVerShape({ code: '0201' })];
     }
-    const idx = Math.min(Math.max(workingCfg.active | 0, 0), workingCfg.versions.length - 1);
-    workingCfg.versions[idx] = ensureVerShape(workingCfg.versions[idx]);
+    workingCfg.versions = workingCfg.versions.map(ensureVerShape);
+  }
+
+  function getActiveVer() {
+    ensureWorkingCfg();
+    const idx = Math.min(Math.max(activeVerIdx | 0, 0), workingCfg.versions.length - 1);
+    activeVerIdx = idx;
     return workingCfg.versions[idx];
+  }
+
+  function persistWorkingCfg(reopenList) {
+    if (!workingCfg) return;
+    const toSave = JSON.parse(JSON.stringify(workingCfg));
+    toSave.versions = toSave.versions.map(v => {
+      const s = ensureVerShape(v);
+      s.mcq = s.mcq.map(arr => (!arr || !arr.length) ? null : (arr.length === 1 ? arr[0] : arr));
+      return s;
+    });
+    toSave.active = Math.min(Math.max(activeVerIdx | 0, 0), toSave.versions.length - 1);
+
+    const lists = getLists();
+    const idx = lists.items.findIndex(x => x.id === workingBid);
+    if (idx >= 0) {
+      lists.items[idx].cfg = JSON.parse(JSON.stringify(toSave));
+      lists.active = workingBid;
+      localStorage.setItem('omr.lists', JSON.stringify(lists));
+    }
+    localStorage.setItem('omr.cfg2', JSON.stringify(toSave));
+    if (reopenList) {
+      sessionStorage.setItem('ntmix.openKeyListBid', workingBid);
+    }
+    location.reload();
+  }
+
+  // Render danh sách mã đề (Hình 1)
+  function renderCodeList() {
+    ensureWorkingCfg();
+    const q = (document.getElementById('klistSearchInp').value || '').trim().toLowerCase();
+    const entries = workingCfg.versions.map((v, idx) => ({ v: v, idx: idx }));
+    if (!listSortAsc) entries.reverse();
+
+    const filtered = entries.filter(e => {
+      const label = 'mã đề ' + (e.v.code || ('đề ' + (e.idx + 1)));
+      return !q || label.toLowerCase().indexOf(q) >= 0;
+    });
+
+    document.getElementById('klistCountLbl').textContent = workingCfg.versions.length + ' MÃ ĐỀ';
+    const host = document.getElementById('klistItemsHost');
+
+    if (!filtered.length) {
+      host.innerHTML = '<div style="padding: 28px 16px; text-align: center; color: #6b7280; font-size: 14.5px;">Không tìm thấy mã đề phù hợp.</div>';
+      return;
+    }
+
+    host.innerHTML = filtered.map(e => {
+      const codeTxt = e.v.code || String(100 + e.idx + 1).padStart(4, '0');
+      const titleTxt = e.v.code ? ('Mã đề ' + e.v.code) : ('Đề ' + (e.idx + 1));
+      return `
+        <button type="button" class="klist-row" data-k-idx="${e.idx}">
+          <span class="klist-badge">${escHtml(codeTxt)}</span>
+          <span class="klist-row-name">${escHtml(titleTxt)}</span>
+          <span class="klist-row-arr">›</span>
+        </button>
+      `;
+    }).join('');
+
+    // Chạm nhanh -> Mở màn hình chi tiết mã đề (Hình 2); Nhấn giữ -> Xoá mã đề
+    let holdTimer = null;
+    let holdFired = false;
+    let sx = 0, sy = 0;
+
+    host.querySelectorAll('.klist-row').forEach(row => {
+      const idx = parseInt(row.dataset.kIdx, 10);
+
+      row.addEventListener('click', function(ev) {
+        if (holdFired) {
+          holdFired = false;
+          ev.preventDefault();
+          return;
+        }
+        activeVerIdx = idx;
+        activeSub = 'ans';
+        renderKvis();
+        kvisScreen.hidden = false;
+      });
+
+      const onHoldStart = (x, y) => {
+        clearTimeout(holdTimer);
+        holdFired = false;
+        sx = x; sy = y;
+        holdTimer = setTimeout(() => {
+          holdFired = true;
+          if (workingCfg.versions.length <= 1) {
+            alert('Cần giữ lại ít nhất 1 mã đề.');
+            return;
+          }
+          const v = workingCfg.versions[idx];
+          const name = v.code ? ('Mã đề ' + v.code) : ('Đề ' + (idx + 1));
+          if (confirm('Xoá ' + name + '?')) {
+            workingCfg.versions.splice(idx, 1);
+            if (activeVerIdx >= workingCfg.versions.length) activeVerIdx = Math.max(0, workingCfg.versions.length - 1);
+            renderCodeList();
+          }
+        }, 450);
+      };
+      const onHoldMove = (x, y) => {
+        if (holdTimer && Math.hypot(x - sx, y - sy) > 10) clearTimeout(holdTimer);
+      };
+      const onHoldEnd = () => clearTimeout(holdTimer);
+
+      row.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) onHoldStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      row.addEventListener('touchmove', e => {
+        if (e.touches.length === 1) onHoldMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      row.addEventListener('touchend', onHoldEnd);
+      row.addEventListener('touchcancel', onHoldEnd);
+
+      row.addEventListener('mousedown', e => {
+        if (e.button === 0) onHoldStart(e.clientX, e.clientY);
+      });
+      row.addEventListener('mousemove', e => onHoldMove(e.clientX, e.clientY));
+      row.addEventListener('mouseup', onHoldEnd);
+      row.addEventListener('mouseleave', onHoldEnd);
+      row.addEventListener('contextmenu', e => e.preventDefault());
+    });
   }
 
   function countAnswered() {
@@ -12974,18 +13427,13 @@ let qrState = { kind: 'idle' },
     return { done: done, total: n1 + n2 + n3 };
   }
 
-  function updateHeaderTitle() {
+  function renderKvis() {
     const ver = getActiveVer();
     document.getElementById('kvisTitle').textContent = 'Mã đề ' + (ver.code || '----');
-  }
-
-  function renderKvis() {
-    updateHeaderTitle();
     document.getElementById('kvisTabCode').classList.toggle('active', activeSub === 'code');
     document.getElementById('kvisTabAns').classList.toggle('active', activeSub === 'ans');
 
     const body = document.getElementById('kvisBody');
-    const ver = getActiveVer();
 
     if (activeSub === 'code') {
       const cols = 4;
@@ -13006,7 +13454,7 @@ let qrState = { kind: 'idle' },
       }
       body.innerHTML = `<div class="kvis-card">${rowsHtml}</div>`;
 
-      body.querySelectorAll('[data-d-row]').forEach(function(btn) {
+      body.querySelectorAll('[data-d-row]').forEach(btn => {
         btn.addEventListener('click', function() {
           const d = this.dataset.dRow;
           const c = parseInt(this.dataset.dCol, 10);
@@ -13019,7 +13467,6 @@ let qrState = { kind: 'idle' },
       return;
     }
 
-    // Ngăn Đáp án (giống Hình 3, 4, 5)
     const prog = countAnswered();
     const pct = prog.total > 0 ? Math.min(100, Math.round((prog.done / prog.total) * 100)) : 0;
 
@@ -13052,7 +13499,6 @@ let qrState = { kind: 'idle' },
       </div>
     `;
 
-    // Phần I
     const n1 = workingCfg.n1 || 0;
     if (n1 > 0) {
       html += `<div class="kvis-sec-title">PHẦN I · CÂU 1–${n1}</div><div class="kvis-card">`;
@@ -13076,7 +13522,6 @@ let qrState = { kind: 'idle' },
       html += `</div>`;
     }
 
-    // Phần II
     const n2 = workingCfg.n2 || 0;
     if (n2 > 0) {
       html += `<div class="kvis-sec-title">PHẦN II · CÂU 1–${n2}</div><div class="kvis-card">`;
@@ -13102,7 +13547,6 @@ let qrState = { kind: 'idle' },
       html += `</div>`;
     }
 
-    // Phần III
     const n3 = workingCfg.n3 || 0;
     if (n3 > 0) {
       html += `<div class="kvis-sec-title">PHẦN III · TRẢ LỜI NGẮN</div><div class="kvis-card">`;
@@ -13122,7 +13566,6 @@ let qrState = { kind: 'idle' },
 
     body.innerHTML = html;
 
-    // Gắn sự kiện tương tác
     const jumpCode = document.getElementById('kvisJumpCode');
     if (jumpCode) {
       jumpCode.addEventListener('click', function() {
@@ -13131,7 +13574,7 @@ let qrState = { kind: 'idle' },
       });
     }
 
-    body.querySelectorAll('[data-p1-q]').forEach(function(btn) {
+    body.querySelectorAll('[data-p1-q]').forEach(btn => {
       btn.addEventListener('click', function() {
         const q = parseInt(this.dataset.p1Q, 10);
         const o = parseInt(this.dataset.p1O, 10);
@@ -13145,7 +13588,7 @@ let qrState = { kind: 'idle' },
       });
     });
 
-    body.querySelectorAll('[data-p1-all]').forEach(function(btn) {
+    body.querySelectorAll('[data-p1-all]').forEach(btn => {
       btn.addEventListener('click', function() {
         const q = parseInt(this.dataset.p1All, 10);
         const cur = Array.isArray(ver.mcq[q]) ? ver.mcq[q] : [];
@@ -13154,7 +13597,7 @@ let qrState = { kind: 'idle' },
       });
     });
 
-    body.querySelectorAll('[data-p2-q]').forEach(function(btn) {
+    body.querySelectorAll('[data-p2-q]').forEach(btn => {
       btn.addEventListener('click', function() {
         const q = parseInt(this.dataset.p2Q, 10);
         const r = parseInt(this.dataset.p2R, 10);
@@ -13164,7 +13607,7 @@ let qrState = { kind: 'idle' },
       });
     });
 
-    body.querySelectorAll('[data-p2-all-q]').forEach(function(btn) {
+    body.querySelectorAll('[data-p2-all-q]').forEach(btn => {
       btn.addEventListener('click', function() {
         const q = parseInt(this.dataset.p2AllQ, 10);
         const r = parseInt(this.dataset.p2AllR, 10);
@@ -13173,7 +13616,7 @@ let qrState = { kind: 'idle' },
       });
     });
 
-    body.querySelectorAll('[data-p3-q]').forEach(function(inp) {
+    body.querySelectorAll('[data-p3-q]').forEach(inp => {
       inp.addEventListener('change', function() {
         const q = parseInt(this.dataset.p3Q, 10);
         ver.num[q] = cleanNumStr(this.value);
@@ -13181,7 +13624,7 @@ let qrState = { kind: 'idle' },
       });
     });
 
-    body.querySelectorAll('[data-p3-all]').forEach(function(btn) {
+    body.querySelectorAll('[data-p3-all]').forEach(btn => {
       btn.addEventListener('click', function() {
         const q = parseInt(this.dataset.p3All, 10);
         ver.num[q] = (ver.num[q] === '*') ? '' : '*';
@@ -13190,7 +13633,7 @@ let qrState = { kind: 'idle' },
     });
   }
 
-  function openKeyVisualForBatch(bid) {
+  function openKeyListForBatch(bid) {
     const lists = getLists();
     const item = lists.items.find(x => x.id === bid);
     const curCfg = getCurCfg();
@@ -13199,14 +13642,22 @@ let qrState = { kind: 'idle' },
     };
     workingBid = bid;
     workingCfg = JSON.parse(JSON.stringify(baseCfg));
-    activeSub = 'ans';
-    renderKvis();
-    kvisScreen.hidden = false;
+    ensureWorkingCfg();
+    activeVerIdx = Math.min(Math.max(workingCfg.active | 0, 0), workingCfg.versions.length - 1);
+    document.getElementById('klistSearchInp').value = '';
+    renderCodeList();
+    klistScreen.hidden = false;
   }
 
-  // Nút quay lui `<` ở phần trước (màn hình chi tiết bài chấm)
+  // Nút quay lui `<` ở danh sách mã đề
+  document.getElementById('btnKlistBack').addEventListener('click', function() {
+    klistScreen.hidden = true;
+  });
+
+  // Nút quay lui `<` ở chi tiết mã đề -> Quay về danh sách mã đề
   document.getElementById('btnKvisBack').addEventListener('click', function() {
     kvisScreen.hidden = true;
+    renderCodeList();
   });
 
   document.getElementById('kvisTabCode').addEventListener('click', function() {
@@ -13218,43 +13669,170 @@ let qrState = { kind: 'idle' },
     renderKvis();
   });
 
-  // Nút Lưu: lưu bộ đáp án vào đúng bài kiểm tra đó & kích hoạt làm bài đang chọn
+  // Lưu chi tiết mã đề -> Cập nhật & quay lại danh sách mã đề
   document.getElementById('btnKvisSave').addEventListener('click', function() {
-    if (!workingCfg) return;
-    workingCfg.versions = (workingCfg.versions || []).map(v => {
-      const s = ensureVerShape(v);
-      s.mcq = s.mcq.map(arr => (!arr || !arr.length) ? null : (arr.length === 1 ? arr[0] : arr));
-      return s;
-    });
-
-    const lists = getLists();
-    const idx = lists.items.findIndex(x => x.id === workingBid);
-    if (idx >= 0) {
-      lists.items[idx].cfg = JSON.parse(JSON.stringify(workingCfg));
-      lists.active = workingBid;
-      localStorage.setItem('omr.lists', JSON.stringify(lists));
-    }
-    localStorage.setItem('omr.cfg2', JSON.stringify(workingCfg));
-    kvisScreen.hidden = true;
-    sessionStorage.setItem('ntmix.openTab', 'classes');
-    location.reload();
+    persistWorkingCfg(true);
   });
 
-  // Lắng nghe khi bấm nút "Đáp án" trên màn hình chi tiết bài chấm của lớp học
+  // Tìm kiếm mã đề
+  document.getElementById('klistSearchInp').addEventListener('input', renderCodeList);
+
+  // Thêm mã đề mới (+)
+  document.getElementById('btnKlistAdd').addEventListener('click', function() {
+    const suggested = String(201 + workingCfg.versions.length).padStart(4, '0');
+    const codeInp = prompt('Nhập mã đề mới (4 chữ số):', suggested);
+    if (codeInp === null) return;
+    const cleanCode = codeInp.replace(/\D/g, '').slice(0, 4);
+    workingCfg.versions.unshift(ensureVerShape({ code: cleanCode }));
+    activeVerIdx = 0;
+    renderCodeList();
+  });
+
+  // Sắp xếp đảo chiều danh sách mã đề
+  document.getElementById('btnKlistSort').addEventListener('click', function() {
+    listSortAsc = !listSortAsc;
+    renderCodeList();
+  });
+
+  // Tuỳ chọn (⋯): Lưu danh sách mã đề hoặc mở trình đáp án đầy đủ
+  document.getElementById('btnKlistMore').addEventListener('click', function() {
+    const choice = prompt('Gõ 1 để Lưu thay đổi danh sách mã đề\nGõ 2 để mở màn hình Cài đặt đáp án nâng cao', '1');
+    if (choice === '1') {
+      persistWorkingCfg(true);
+    } else if (choice === '2') {
+      persistWorkingCfg(false);
+      sessionStorage.setItem('ntmix.openTab', 'key');
+    }
+  });
+
+  // Nạp file Excel / Dán nhanh chuỗi đáp án
+  const excelFileInp = document.getElementById('klistExcelInput');
+  document.getElementById('btnKlistExcel').addEventListener('click', function() {
+    popMode = 'excel';
+    document.getElementById('kpopTitle').textContent = 'Nhập đáp án từ Excel / Văn bản';
+    document.getElementById('kpopDesc').textContent = 'Chọn tệp .xlsx/.csv hoặc dán chuỗi đáp án Phần I (ABCD...), Phần II (ĐSĐS...), Phần III (cách nhau dấu cách):';
+    document.getElementById('kpopTextarea').value = '';
+    document.getElementById('btnKpopPickFile').hidden = false;
+    kpopBg.hidden = false;
+  });
+
+  document.getElementById('btnKpopPickFile').addEventListener('click', function() {
+    excelFileInp.click();
+  });
+
+  excelFileInp.addEventListener('change', async function() {
+    const f = this.files && this.files[0];
+    this.value = '';
+    if (!f || typeof window.XLSX === 'undefined') {
+      alert('Không đọc được tệp Excel hoặc thư viện chưa sẵn sàng.');
+      return;
+    }
+    try {
+      const buf = await f.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: 'array' });
+      const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+      const ver = getActiveVer();
+      let mcqIdx = 0;
+      const numVals = [];
+
+      rows.forEach(r => {
+        if (!r || !r.length) return;
+        const first = String(r[0] || '').trim().toUpperCase();
+        const second = String(r[1] || '').trim().toUpperCase();
+        if (/^\d+$/.test(first) && /^[A-D]$/.test(second)) {
+          const q = parseInt(first, 10) - 1;
+          if (q >= 0 && q < 40) ver.mcq[q] = ['ABCD'.indexOf(second)];
+        } else if (r.length >= 2 && String(r[1] || '').trim() !== '') {
+          numVals.push(cleanNumStr(String(r[1]).trim()));
+        } else if (mcqIdx < 40 && /^[A-D]$/.test(first)) {
+          ver.mcq[mcqIdx++] = ['ABCD'.indexOf(first)];
+        }
+      });
+
+      for (let i = 0; i < Math.min(6, numVals.length); i++) {
+        ver.num[i] = numVals[i];
+      }
+      kpopBg.hidden = true;
+      renderCodeList();
+      alert('Đã nạp dữ liệu từ file Excel. Bấm vào từng mã đề để kiểm tra chi tiết rồi bấm Lưu.');
+    } catch (err) {
+      alert('Lỗi đọc Excel: ' + err.message);
+    }
+  });
+
+  // Nhập đáp án bằng mã QR
+  document.getElementById('btnKlistQr').addEventListener('click', function() {
+    popMode = 'qr';
+    document.getElementById('kpopTitle').textContent = 'Nhập đáp án bằng mã QR';
+    document.getElementById('kpopDesc').textContent = 'Dán nội dung mã QR / chuỗi đáp án của mã đề để điền nhanh (ví dụ: 0208|ABCD...|ĐSĐS...|5 14,1 27 25,4):';
+    document.getElementById('kpopTextarea').value = '';
+    document.getElementById('btnKpopPickFile').hidden = true;
+    kpopBg.hidden = false;
+  });
+
+  document.getElementById('btnKpopCancel').addEventListener('click', function() {
+    kpopBg.hidden = true;
+  });
+
+  document.getElementById('btnKpopApply').addEventListener('click', function() {
+    const raw = (document.getElementById('kpopTextarea').value || '').trim();
+    if (!raw) {
+      kpopBg.hidden = true;
+      return;
+    }
+    const ver = getActiveVer();
+    const parts = raw.split('|');
+    let ansBody = raw;
+    if (parts.length > 1) {
+      const codeMatch = parts[0].replace(/\D/g, '').slice(0, 4);
+      if (codeMatch) ver.code = codeMatch;
+      ansBody = parts.slice(1).join('|');
+    }
+
+    // Điền Phần I (ABCD)
+    const p1Matches = ansBody.toUpperCase().match(/[A-D]/g) || [];
+    const n1 = workingCfg.n1 || 12;
+    for (let q = 0; q < Math.min(n1, p1Matches.length); q++) {
+      ver.mcq[q] = ['ABCD'.indexOf(p1Matches[q])];
+    }
+
+    // Điền Phần II (Đ/D/S) nếu có
+    const p2Seg = parts[2] || ansBody;
+    const p2Matches = p2Seg.replace(/đ/gi, 'Đ').toUpperCase().match(/[ĐDS]/g) || [];
+    const n2 = workingCfg.n2 || 0;
+    for (let idx = 0; idx < Math.min(n2 * 4, p2Matches.length); idx++) {
+      const ch = p2Matches[idx];
+      ver.tf[Math.floor(idx / 4)][idx % 4] = (ch === 'S') ? 'S' : 'D';
+    }
+
+    // Điền Phần III nếu có ở phần sau cùng
+    if (parts.length >= 4) {
+      const numTokens = parts[3].trim().split(/\s+/).filter(Boolean);
+      const n3 = workingCfg.n3 || 0;
+      for (let q = 0; q < Math.min(n3, numTokens.length); q++) {
+        ver.num[q] = numTokens[q] === '*' ? '*' : cleanNumStr(numTokens[q]);
+      }
+    }
+
+    kpopBg.hidden = true;
+    renderCodeList();
+    alert('Đã điền đáp án nhanh. Thầy mở mã đề để xem lại và bấm Lưu.');
+  });
+
+  // Lắng nghe bấm nút "Đáp án" trên màn hình chi tiết bài chấm của lớp học
   document.addEventListener('click', function(e) {
     const actBtn = e.target.closest('#thubActKey');
     if (!actBtn) return;
     const hub = document.getElementById('testHubScreen');
     if (!hub || hub.hidden) return;
 
-    // Tìm bid của bài đang mở từ các thẻ trong danh sách kiểm tra của lớp
     let bid = null;
     const activeCard = document.querySelector('#clsDetailBody .cls-test-card[data-last-bid]');
     if (activeCard) bid = activeCard.dataset.lastBid;
 
     if (!bid) {
       const lists = getLists();
-      const titleTxt = (document.getElementById('thubTitle') && document.getElementById('thubTitle').textContent || '').trim();
+      const titleTxt = ((document.getElementById('thubTitle') && document.getElementById('thubTitle').textContent) || '').trim();
       const found = lists.items.find(x => (x.name || '').trim() === titleTxt);
       bid = found ? found.id : lists.active;
     }
@@ -13262,7 +13840,7 @@ let qrState = { kind: 'idle' },
     if (bid) {
       e.stopImmediatePropagation();
       e.preventDefault();
-      openKeyVisualForBatch(bid);
+      openKeyListForBatch(bid);
     }
   }, true);
 
@@ -13278,6 +13856,15 @@ let qrState = { kind: 'idle' },
         card.dataset.lastBid = refBtn.getAttribute('data-bid');
       }
     }, true);
+  }
+
+  // Khôi phục danh sách mã đề sau khi lưu (nếu vừa lưu từ bên trong trình sửa mã đề)
+  const reopenBid = sessionStorage.getItem('ntmix.openKeyListBid');
+  if (reopenBid) {
+    sessionStorage.removeItem('ntmix.openKeyListBid');
+    setTimeout(function() {
+      openKeyListForBatch(reopenBid);
+    }, 60);
   }
 })();
 </script>
