@@ -14704,5 +14704,352 @@ let qrState = { kind: 'idle' },
   }
 })();
 </script>
+<!-- --- XUẤT HÌNH ẢNH QRCODE ĐÁP ÁN TẤT CẢ MÃ ĐỀ & CHIA SẺ (ĐỘC LẬP 100%) --- -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+<style>
+  .qr-exp-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    z-index: 160;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .qr-exp-bg[hidden] { display: none; }
+  .qr-exp-card {
+    width: 100%;
+    max-width: 360px;
+    background: #1d1f26;
+    border: 1px solid #323644;
+    border-radius: 26px;
+    padding: 22px 20px 20px;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    animation: qrCardPop 0.16s ease-out;
+  }
+  @keyframes qrCardPop {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .qr-exp-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: #ffffff;
+    text-align: center;
+  }
+  .qr-exp-frame {
+    width: 260px;
+    height: 260px;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  .qr-exp-frame canvas,
+  .qr-exp-frame img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+  }
+  .qr-exp-codes {
+    font-size: 16px;
+    font-weight: 800;
+    color: #f3f4f6;
+    text-align: center;
+    line-height: 1.45;
+    padding: 0 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .qr-exp-note {
+    width: 100%;
+    background: rgba(242, 116, 56, 0.14);
+    border: 1px solid rgba(242, 116, 56, 0.28);
+    border-radius: 14px;
+    padding: 11px 13px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    color: #d1d5db;
+    line-height: 1.45;
+  }
+  .qr-exp-note-ico {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid #f27438;
+    color: #f27438;
+    font-size: 11px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    flex: none;
+    margin-top: 2px;
+  }
+  .qr-exp-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 2px;
+  }
+  .qr-exp-btn-close {
+    height: 46px;
+    border-radius: 999px;
+    border: none;
+    background: #333744;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .qr-exp-btn-share {
+    height: 46px;
+    border-radius: 999px;
+    border: none;
+    background: #f27438;
+    color: #111827;
+    font-size: 16px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .qr-exp-btn-share:active,
+  .qr-exp-btn-close:active {
+    transform: scale(0.97);
+  }
+</style>
+
+<script>
+(function() {
+  // Tạo hộp thoại hiển thị QrCode đáp án (giống Hình 3)
+  const qrModal = document.createElement('div');
+  qrModal.className = 'qr-exp-bg';
+  qrModal.id = 'qrExportVisualModal';
+  qrModal.hidden = true;
+  qrModal.setAttribute('role', 'dialog');
+  qrModal.setAttribute('aria-modal', 'true');
+  qrModal.innerHTML = `
+    <div class="qr-exp-card">
+      <div class="qr-exp-title">QrCode đáp án</div>
+      <div class="qr-exp-frame" id="qrExpFrame">
+        <canvas id="qrExpCanvas" width="480" height="480"></canvas>
+      </div>
+      <div class="qr-exp-codes" id="qrExpCodesText">Mã đề 0201</div>
+      <div class="qr-exp-note">
+        <span class="qr-exp-note-ico">i</span>
+        <div>Mở NTMIX Pro hoặc TNMaker trên máy khác → <b>Đáp án</b> → <b>Quét mã QR</b>, rồi quét mã này.</div>
+      </div>
+      <div class="qr-exp-actions">
+        <button type="button" class="qr-exp-btn-close" id="btnCloseQrExp">Đóng</button>
+        <button type="button" class="qr-exp-btn-share" id="btnShareQrExp">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+          <span>Chia sẻ</span>
+        </button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(qrModal);
+
+  let lastPayloadJson = '';
+
+  function getActiveBatchCfg() {
+    try {
+      const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null');
+      const curCfg = JSON.parse(localStorage.getItem('omr.cfg2') || 'null');
+      if (lists && Array.isArray(lists.items)) {
+        const b = lists.items.find(x => x.id === lists.active);
+        if (b && b.cfg) return b.cfg;
+      }
+      if (curCfg) return curCfg;
+    } catch (e) {}
+    return { n1: 12, n2: 4, n3: 6, versions: [] };
+  }
+
+  // Đóng gói toàn bộ các mã đề thành chuỗi JSON chuẩn tương thích cả NTMIX Pro và TNMaker
+  function buildAllVersionsQrPayload(cfg) {
+    const LETS = ['A', 'B', 'C', 'D'];
+    const n1 = cfg.n1 || 0;
+    const n2 = cfg.n2 || 0;
+    const n3 = cfg.n3 || 0;
+    const vers = Array.isArray(cfg.versions) ? cfg.versions : [];
+
+    const rows = [];
+    const codeList = [];
+
+    vers.forEach((v, idx) => {
+      const code = String((v && v.code) || String(201 + idx).padStart(4, '0')).trim();
+      codeList.push(code);
+      const row = [code];
+
+      // Phần I
+      for (let q = 0; q < n1; q++) {
+        const val = v && v.mcq ? v.mcq[q] : null;
+        if (Array.isArray(val)) {
+          row.push(val.length === 4 ? '0' : (val.length ? LETS[val[0]] : '-'));
+        } else if (val === 0 || val === 1 || val === 2 || val === 3) {
+          row.push(LETS[val]);
+        } else {
+          row.push('-');
+        }
+      }
+
+      // Phần II
+      for (let q = 0; q < n2; q++) {
+        const rArr = (v && v.tf && Array.isArray(v.tf[q])) ? v.tf[q] : [];
+        for (let r = 0; r < 4; r++) {
+          const tv = rArr[r];
+          if (tv === 'DS' || tv === 'SD') row.push('0');
+          else if (tv === 'D' || tv === 'S') row.push(tv);
+          else row.push('-');
+        }
+      }
+
+      // Phần III
+      for (let q = 0; q < n3; q++) {
+        const nv = (v && v.num && v.num[q] != null) ? String(v.num[q]).trim() : '';
+        row.push(nv === '' ? '-' : nv);
+      }
+
+      rows.push(row);
+    });
+
+    return {
+      json: JSON.stringify(rows),
+      codes: codeList
+    };
+  }
+
+  function drawCenterLogo(canvas) {
+    const ctx = canvas.getContext('2d');
+    const size = Math.round(canvas.width * 0.12);
+    const x = Math.round((canvas.width - size) / 2);
+    const y = Math.round((canvas.height - size) / 2);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - 4, y - 4, size + 8, size + 8);
+    ctx.fillStyle = '#d84315';
+    ctx.fillRect(x, y, size, size);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 ' + Math.round(size * 0.68) + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', canvas.width / 2, canvas.height / 2 + 1);
+  }
+
+  async function showVisualQrModal() {
+    const cfg = getActiveBatchCfg();
+    const pack = buildAllVersionsQrPayload(cfg);
+    lastPayloadJson = pack.json;
+
+    const codesEl = document.getElementById('qrExpCodesText');
+    codesEl.textContent = pack.codes.length
+      ? ('Mã đề ' + pack.codes.join(' · '))
+      : 'Chưa có mã đề';
+
+    const canvas = document.getElementById('qrExpCanvas');
+    const frame = document.getElementById('qrExpFrame');
+    // Xoá ảnh fallback nếu có từ lần trước
+    const oldImg = frame.querySelector('img');
+    if (oldImg) oldImg.remove();
+    canvas.hidden = false;
+
+    qrModal.hidden = false;
+
+    if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
+      try {
+        await window.QRCode.toCanvas(canvas, pack.json, {
+          width: 480,
+          margin: 1,
+          errorCorrectionLevel: 'M',
+          color: { dark: '#000000', light: '#ffffff' }
+        });
+        drawCenterLogo(canvas);
+        return;
+      } catch (e) {}
+    }
+
+    // Dự phòng nếu chưa tải xong thư viện QRCode
+    canvas.hidden = true;
+    const fallbackImg = document.createElement('img');
+    fallbackImg.alt = 'QrCode đáp án';
+    fallbackImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=480x480&ecc=M&data=' + encodeURIComponent(pack.json);
+    frame.appendChild(fallbackImg);
+  }
+
+  // Chặn cú bấm "Xuất QRCode" trong menu dấu ⋯ để mở thẻ mã QR trực quan (Hình 3)
+  document.addEventListener('click', function(e) {
+    const expBtn = e.target.closest('#kmoreExportQr');
+    if (!expBtn) return;
+
+    e.stopImmediatePropagation();
+    e.preventDefault();
+
+    const moreMenu = document.getElementById('klistMoreMenu');
+    if (moreMenu) moreMenu.hidden = true;
+    const oldPop = document.getElementById('kpopModal');
+    if (oldPop) oldPop.hidden = true;
+
+    showVisualQrModal();
+  }, true);
+
+  document.getElementById('btnCloseQrExp').addEventListener('click', function() {
+    qrModal.hidden = true;
+  });
+  qrModal.addEventListener('click', function(e) {
+    if (e.target === qrModal) qrModal.hidden = true;
+  });
+
+  // Nút Chia sẻ: gửi trực tiếp ảnh PNG của mã QR qua Zalo/AirDrop/Messenger hoặc tải về máy
+  document.getElementById('btnShareQrExp').addEventListener('click', async function() {
+    const canvas = document.getElementById('qrExpCanvas');
+    try {
+      if (!canvas.hidden && canvas.toBlob) {
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        if (blob) {
+          const file = new File([blob], 'QR_DapAn_NTMIX.png', { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'QrCode đáp án NTMIX Pro'
+            });
+            return;
+          }
+          // Dự phòng tải ảnh QR về máy nếu trình duyệt không hỗ trợ Web Share file
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'QR_DapAn_NTMIX.png';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+          return;
+        }
+      }
+    } catch (err) {}
+
+    // Fallback sao chép chuỗi dữ liệu nếu người dùng huỷ chia sẻ
+    try {
+      await navigator.clipboard.writeText(lastPayloadJson);
+      alert('Đã sao chép dữ liệu QR đáp án vào bộ nhớ tạm.');
+    } catch (e) {}
+  });
+})();
+</script>
 </body>
 </html>
