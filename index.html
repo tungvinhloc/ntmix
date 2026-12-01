@@ -15072,5 +15072,238 @@ let qrState = { kind: 'idle' },
   display: block !important;
 }
 </style>
+<!-- --- DẤU CHẤM TRẠNG THÁI XANH/ĐỎ P.I, P.II (BÊN TRÁI) & P.III (GÓC TRÊN TRÁI) TRÊN PHIẾU (ĐỘC LẬP 100%) --- -->
+<script>
+(function() {
+  function drawStatusDotsOnCanvas(cv, sc, g) {
+    if (!cv || !sc || !sc.L || !sc.HB || !g) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+
+    const rDot = Math.max(3.2, (sc.ppm || 3.5) * 0.62);
+    const padX = Math.max(4.5, (sc.ppm || 3.5) * 1.15);
+    const padY = Math.max(4.5, (sc.ppm || 3.5) * 1.15);
+
+    function dotAt(mmX, mmY, ok) {
+      if (ok === null || ok === undefined) return;
+      const H = (typeof hOf === 'function') ? hOf(sc.HB, mmY) : sc.HB[0];
+      const pt = (typeof applyH === 'function') ? applyH(H, mmX, mmY) : [mmX, mmY];
+      if (!pt || !isFinite(pt[0]) || !isFinite(pt[1])) return;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], rDot, 0, Math.PI * 2);
+      ctx.fillStyle = ok ? '#16a34a' : '#ef4444';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.2, rDot * 0.35);
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 1. Phần I: chấm xanh/đỏ bên trái từng câu (ô đầu tiên của mỗi câu)
+    if (g.p1 && Array.isArray(g.p1.st)) {
+      const seenQ1 = new Set();
+      sc.L.p1.forEach(function(b) {
+        if (seenQ1.has(b.q)) return;
+        seenQ1.add(b.q);
+        const st = g.p1.st[b.q];
+        if (st === 'skip') return;
+        dotAt(b.x - padX, b.y, st === 'ok');
+      });
+    }
+
+    // 2. Phần II: chấm xanh/đỏ bên trái từng ý (a, b, c, d của từng câu)
+    if (g.p2 && Array.isArray(g.p2.per)) {
+      const seenItem2 = new Set();
+      sc.L.p2.forEach(function(b) {
+        const key = b.q + '_' + b.r;
+        if (seenItem2.has(key)) return;
+        seenItem2.add(key);
+        const pInfo = g.p2.per[b.q];
+        const st = pInfo && Array.isArray(pInfo.items) ? pInfo.items[b.r] : null;
+        if (!st || st === 'skip') return;
+        dotAt(b.x - padX, b.y, st === 'ok');
+      });
+    }
+
+    // 3. Phần III: chấm xanh/đỏ ở góc trên bên trái mỗi câu trả lời ngắn
+    if (g.p3 && Array.isArray(g.p3.st)) {
+      const seenQ3 = new Set();
+      sc.L.p3.forEach(function(b) {
+        if (seenQ3.has(b.q)) return;
+        seenQ3.add(b.q);
+        const st = g.p3.st[b.q];
+        if (st === 'skip') return;
+        dotAt(b.x - padX * 0.85, b.y - padY * 1.15, st === 'ok');
+      });
+    }
+  }
+
+  // Bổ sung dấu chấm ngay sau khi vẽ overlay trên màn hình chấm bài / quét trực tiếp
+  if (typeof window.paintMarks === 'function') {
+    const origPaintMarks = window.paintMarks;
+    window.paintMarks = function(c, sc, g, ver, lw, ringFn) {
+      origPaintMarks(c, sc, g, ver, lw, ringFn);
+      if (sc && sc.L && sc.HB && g && c && c.canvas) {
+        drawStatusDotsOnCanvas(c.canvas, sc, g);
+      }
+    };
+  }
+
+  // Khi mở trang, thử hook thêm nếu hàm paintMarks nằm trong closure
+  setTimeout(function() {
+    const omrApi = window.__omr;
+    if (omrApi && typeof omrApi.getScan === 'function' && typeof omrApi.grade === 'function') {
+      const scanOut = document.getElementById('scanOut');
+      if (scanOut) {
+        const obs = new MutationObserver(function() {
+          const s = omrApi.getScan();
+          const g = omrApi.grade();
+          if (s && s.view && g && !s.error) {
+            drawStatusDotsOnCanvas(s.view, s, g);
+          }
+        });
+        obs.observe(scanOut, { childList: true, subtree: true });
+      }
+    }
+  }, 300);
+})();
+</script>
+<!-- --- NÚT MŨI TÊN CHUYỂN BÀI TRONG MÀN HÌNH XEM / SỬA BÀI (ĐỘC LẬP 100%) --- -->
+<style>
+  .ntmix-pager-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+  }
+  .ntmix-pager-btn {
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+    font-weight: 700;
+    font-size: 13.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ntmix-pager-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .ntmix-pager-info {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+</style>
+
+<script>
+(function() {
+  const resEdit = document.getElementById('resEdit');
+  const reBody = document.getElementById('reBody');
+  if (!resEdit || !reBody) return;
+
+  function getOrderedIdsInCurrentBatch() {
+    try {
+      const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null');
+      const allRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
+      const activeLid = (lists && lists.active) || (lists && lists.items && lists.items[0] && lists.items[0].id) || 'l1';
+      const firstLid = (lists && lists.items && lists.items[0] && lists.items[0].id) || 'l1';
+
+      // Ưu tiên lấy đúng thứ tự đang hiển thị trong danh sách Kết quả nếu đang mở
+      const domBtns = Array.prototype.slice.call(document.querySelectorAll('#resCard button[data-edit]'));
+      if (domBtns.length) {
+        return domBtns.map(b => String(b.dataset.edit));
+      }
+
+      return allRes
+        .filter(r => (r.lid || firstLid) === activeLid)
+        .map(r => String(r.id));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function currentEditingId() {
+    try {
+      const curList = document.querySelectorAll('#resCard button[data-edit]');
+      const saveBtn = document.getElementById('reSave');
+      if (saveBtn && saveBtn.dataset.curId) return String(saveBtn.dataset.curId);
+      if (curList.length) return String(curList[0].dataset.edit);
+    } catch (e) {}
+    return null;
+  }
+
+  // Ghi nhận id bài đang mở khi bấm vào nút "Xem và sửa bài" hoặc ảnh tên
+  document.addEventListener('click', function(e) {
+    const trigger = e.target.closest('[data-edit]');
+    if (!trigger) return;
+    const saveBtn = document.getElementById('reSave');
+    if (saveBtn) saveBtn.dataset.curId = String(trigger.dataset.edit);
+  }, true);
+
+  function renderPager() {
+    if (resEdit.hidden) return;
+    if (document.getElementById('ntmixPagerBar')) return;
+
+    const ids = getOrderedIdsInCurrentBatch();
+    if (!ids.length) return;
+
+    const saveBtn = document.getElementById('reSave');
+    let curId = (saveBtn && saveBtn.dataset.curId) || '';
+    let idx = ids.indexOf(String(curId));
+    if (idx < 0) idx = 0;
+
+    const prevId = idx > 0 ? ids[idx - 1] : null;
+    const nextId = idx < ids.length - 1 ? ids[idx + 1] : null;
+
+    const bar = document.createElement('div');
+    bar.className = 'ntmix-pager-bar';
+    bar.id = 'ntmixPagerBar';
+    bar.innerHTML =
+      '<button type="button" class="ntmix-pager-btn" id="btnPrevPaper" ' + (prevId ? '' : 'disabled') + '>‹ Bài trước</button>' +
+      '<span class="ntmix-pager-info">Bài ' + (idx + 1) + ' / ' + ids.length + '</span>' +
+      '<button type="button" class="ntmix-pager-btn" id="btnNextPaper" ' + (nextId ? '' : 'disabled') + '>Bài tiếp ›</button>';
+
+    reBody.insertBefore(bar, reBody.firstChild);
+
+    function openTargetPaper(targetId) {
+      if (!targetId) return;
+      if (saveBtn) saveBtn.dataset.curId = String(targetId);
+      const rowBtn = document.querySelector('#resCard button[data-edit="' + targetId + '"]');
+      if (rowBtn) {
+        rowBtn.click();
+      }
+    }
+
+    const prevBtn = document.getElementById('btnPrevPaper');
+    const nextBtn = document.getElementById('btnNextPaper');
+    if (prevBtn && prevId) {
+      prevBtn.addEventListener('click', function() { openTargetPaper(prevId); });
+    }
+    if (nextBtn && nextId) {
+      nextBtn.addEventListener('click', function() { openTargetPaper(nextId); });
+    }
+  }
+
+  const obs = new MutationObserver(function() {
+    renderPager();
+  });
+  obs.observe(reBody, { childList: true });
+})();
+</script>
 </body>
 </html>
