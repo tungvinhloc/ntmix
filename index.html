@@ -15051,5 +15051,26 @@ let qrState = { kind: 'idle' },
   });
 })();
 </script>
+<style>
+/* --- GHIM GỌN ẢNH QRCODE NẰM TRONG KHUNG TRẮNG CHUẨN HÌNH 2 --- */
+.qr-exp-frame {
+  width: 252px !important;
+  height: 252px !important;
+  padding: 10px !important;
+  overflow: hidden !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+  flex: none !important;
+}
+.qr-exp-frame canvas,
+.qr-exp-frame img {
+  width: 232px !important;
+  height: 232px !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  display: block !important;
+}
+</style>
 </body>
 </html>
