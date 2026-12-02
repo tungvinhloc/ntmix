@@ -15305,5 +15305,198 @@ let qrState = { kind: 'idle' },
   obs.observe(reBody, { childList: true });
 })();
 </script>
+<!-- --- ĐƯA KHỐI TỔNG ĐIỂM & P1, P2, P3 LÊN PHÍA TRÊN PHIẾU (ĐỘC LẬP 100%) --- -->
+<style>
+  .ntmix-top-score-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  }
+  .ntmix-top-score-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 92px;
+  }
+  .ntmix-top-score-lbl {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .ntmix-top-score-val {
+    font-size: 28px;
+    line-height: 1.05;
+    font-weight: 900;
+    color: var(--accent, #f27438);
+    font-variant-numeric: tabular-nums;
+  }
+  .ntmix-top-score-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .ntmix-top-score-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ntmix-top-score-part {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .ntmix-top-score-pts {
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    color: var(--fg);
+  }
+</style>
+
+<script>
+(function() {
+  const resEdit = document.getElementById('resEdit');
+  const reBody = document.getElementById('reBody');
+  if (!resEdit || !reBody) return;
+
+  function fmtViNum(val) {
+    const n = Number(val);
+    if (!isFinite(n)) return '0';
+    return String(Math.round(n * 100) / 100).replace('.', ',');
+  }
+
+  function extractScoreInfoFromBody() {
+    let totalText = '';
+    let p1Text = '';
+    let p2Text = '';
+    let p3Text = '';
+
+    // Tìm các khối/dòng điểm hiện có trong reBody
+    const allEls = reBody.querySelectorAll('div, span, p, strong, b');
+    allEls.forEach(function(el) {
+      if (el.closest('#ntmixTopScoreCard')) return;
+      const txt = (el.textContent || '').trim();
+      if (!txt || txt.length > 80) return;
+
+      if (/^tổng\s*điểm$/i.test(txt)) {
+        const next = el.nextElementSibling;
+        if (next && next.textContent) totalText = next.textContent.trim();
+      }
+      if (/p1\s*\(/i.test(txt) && txt.length < 45) {
+        const parentRow = el.parentElement;
+        if (parentRow && !p1Text) {
+          const m = parentRow.textContent.replace(txt, '').trim();
+          if (m) p1Text = m;
+        }
+      }
+      if (/p2\s*\(/i.test(txt) && txt.length < 45) {
+        const parentRow = el.parentElement;
+        if (parentRow && !p2Text) {
+          const m = parentRow.textContent.replace(txt, '').trim();
+          if (m) p2Text = m;
+        }
+      }
+      if (/p3\s*\(/i.test(txt) && txt.length < 45) {
+        const parentRow = el.parentElement;
+        if (parentRow && !p3Text) {
+          const m = parentRow.textContent.replace(txt, '').trim();
+          if (m) p3Text = m;
+        }
+      }
+    });
+
+    // Nếu chưa tìm thấy qua text DOM, lấy trực tiếp từ dữ liệu lưu trong localStorage
+    if (!totalText) {
+      try {
+        const saveBtn = document.getElementById('reSave');
+        const curId = saveBtn && saveBtn.dataset.curId;
+        const allRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
+        const rec = curId ? allRes.find(r => String(r.id) === String(curId)) : null;
+        if (rec) {
+          totalText = fmtViNum(rec.total);
+          if (Array.isArray(rec.parts)) {
+            if (!p1Text && rec.parts[0] != null) p1Text = fmtViNum(rec.parts[0]) + ' đ';
+            if (!p2Text && rec.parts[1] != null) p2Text = fmtViNum(rec.parts[1]) + ' đ';
+            if (!p3Text && rec.parts[2] != null) p3Text = fmtViNum(rec.parts[2]) + ' đ';
+          }
+        }
+      } catch (e) {}
+    }
+
+    return {
+      total: totalText || '0',
+      p1: p1Text || '0 đ',
+      p2: p2Text || '0 đ',
+      p3: p3Text || '0 đ'
+    };
+  }
+
+  function placeScoreCardAboveSheet() {
+    if (resEdit.hidden) return;
+    const oldCard = document.getElementById('ntmixTopScoreCard');
+    if (oldCard) oldCard.remove();
+
+    const info = extractScoreInfoFromBody();
+    const card = document.createElement('div');
+    card.className = 'ntmix-top-score-card';
+    card.id = 'ntmixTopScoreCard';
+    card.innerHTML =
+      '<div class="ntmix-top-score-left">' +
+        '<span class="ntmix-top-score-lbl">TỔNG ĐIỂM</span>' +
+        '<span class="ntmix-top-score-val">' + info.total + '</span>' +
+      '</div>' +
+      '<div class="ntmix-top-score-right">' +
+        '<div class="ntmix-top-score-row"><span class="ntmix-top-score-part">P1 (Trắc nghiệm)</span><span class="ntmix-top-score-pts">' + info.p1 + '</span></div>' +
+        '<div class="ntmix-top-score-row"><span class="ntmix-top-score-part">P2 (Đúng / Sai)</span><span class="ntmix-top-score-pts">' + info.p2 + '</span></div>' +
+        '<div class="ntmix-top-score-row"><span class="ntmix-top-score-part">P3 (Điền số)</span><span class="ntmix-top-score-pts">' + info.p3 + '</span></div>' +
+      '</div>';
+
+    // Đặt ngay phía trên ảnh phiếu (nếu có nút chuyển bài thì đặt sau thanh chuyển bài, trước ảnh phiếu)
+    const pagerBar = document.getElementById('ntmixPagerBar');
+    const sheetImg = reBody.querySelector('img, canvas');
+    if (sheetImg && sheetImg.parentElement) {
+      const targetAnchor = sheetImg.closest('.re-sheet-wrap, .re-img-box, figure') || sheetImg;
+      if (targetAnchor.parentElement === reBody) {
+        reBody.insertBefore(card, targetAnchor);
+        return;
+      }
+    }
+
+    if (pagerBar && pagerBar.nextSibling) {
+      reBody.insertBefore(card, pagerBar.nextSibling);
+    } else {
+      reBody.insertBefore(card, reBody.firstChild);
+    }
+  }
+
+  const obs = new MutationObserver(function() {
+    setTimeout(placeScoreCardAboveSheet, 20);
+  });
+  obs.observe(reBody, { childList: true, subtree: true });
+
+  // Khi thầy sửa đáp án / số báo danh / mã đề và bấm Lưu, cập nhật lại khối điểm phía trên
+  reBody.addEventListener('change', function() {
+    setTimeout(placeScoreCardAboveSheet, 60);
+  });
+  const saveBtn = document.getElementById('reSave');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function() {
+      setTimeout(placeScoreCardAboveSheet, 120);
+    });
+  }
+})();
+</script>
 </body>
 </html>
