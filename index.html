@@ -15498,5 +15498,260 @@ let qrState = { kind: 'idle' },
   }
 })();
 </script>
+<!-- --- KHỐI TỔNG ĐIỂM GỌN ĐẸP CHUẨN HÌNH 3 (P1 SỐ CÂU ĐÚNG, P2 HUY HIỆU TỪNG CÂU, P3 SỐ CÂU ĐÚNG) --- -->
+<style>
+  #ntmixTopScoreCard {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 14px !important;
+    padding: 13px 16px !important;
+    margin-bottom: 12px !important;
+    border-radius: 16px !important;
+    border: 1px solid var(--line) !important;
+    background: var(--card) !important;
+  }
+  .nt3-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 96px;
+    padding-right: 12px;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .nt3-lbl {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .nt3-total {
+    font-size: 30px;
+    line-height: 1.05;
+    font-weight: 900;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+  .nt3-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .nt3-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 22px;
+  }
+  .nt3-row-l {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .nt3-p {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--muted);
+    min-width: 22px;
+  }
+  .nt3-stat {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #e5e7eb;
+    font-variant-numeric: tabular-nums;
+  }
+  .nt3-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .nt3-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(242, 116, 56, 0.16);
+    border: 1px solid rgba(242, 116, 56, 0.25);
+    color: #d6b8a8;
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .nt3-pts {
+    font-size: 14.5px;
+    font-weight: 900;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+</style>
+
+<script>
+(function() {
+  const resEdit = document.getElementById('resEdit');
+  const reBody = document.getElementById('reBody');
+  if (!resEdit || !reBody) return;
+
+  function fmt2(n) {
+    const v = Number(n);
+    if (!isFinite(v)) return '0.00';
+    return (Math.round(v * 100) / 100).toFixed(2);
+  }
+
+  function normNumStr(s) {
+    return String(s == null ? '' : s).trim().replace(/\s+/g, '').replace(',', '.');
+  }
+
+  function computeCleanScoreData() {
+    let rec = null;
+    let cfg = null;
+
+    try {
+      const saveBtn = document.getElementById('reSave');
+      const curId = saveBtn && saveBtn.dataset.curId;
+      const allRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
+      const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null');
+      const curCfg = JSON.parse(localStorage.getItem('omr.cfg2') || 'null');
+
+      if (curId) {
+        rec = allRes.find(r => String(r.id) === String(curId)) || null;
+      }
+      if (!rec && allRes.length) {
+        rec = allRes[0];
+      }
+
+      if (lists && Array.isArray(lists.items)) {
+        const lid = (rec && rec.lid) || lists.active;
+        const b = lists.items.find(x => x.id === lid);
+        if (b && b.cfg) cfg = b.cfg;
+      }
+      if (!cfg) cfg = curCfg || { n1: 12, n2: 4, n3: 6, versions: [] };
+    } catch (e) {}
+
+    const n1 = (cfg && cfg.n1) || 0;
+    const n2 = (cfg && cfg.n2) || 0;
+    const n3 = (cfg && cfg.n3) || 0;
+
+    // Đọc lựa chọn hiện tại ngay trên giao diện sửa bài (nếu thầy vừa bấm đổi đáp án)
+    const codeInput = reBody.querySelector('input[data-field="code"], input[placeholder*="Mã đề"]');
+    const curCode = (codeInput && codeInput.value.trim()) || (rec && rec.code) || '';
+    const ver = (cfg && Array.isArray(cfg.versions))
+      ? (cfg.versions.find(v => String(v.code).trim() === String(curCode).trim()) || cfg.versions[0])
+      : null;
+
+    let ok1 = 0, ok3 = 0;
+    const p2Badges = [];
+
+    if (ver) {
+      // Tính số câu đúng Phần I
+      for (let q = 0; q < n1; q++) {
+        const key = ver.mcq ? ver.mcq[q] : null;
+        const ans = (rec && rec.ans && rec.ans.p1) ? rec.ans.p1[q] : null;
+        if (Array.isArray(key) && key.length === 4) {
+          ok1++;
+        } else if (ans != null && ans >= 0) {
+          if (Array.isArray(key) ? key.includes(ans) : key === ans) ok1++;
+        }
+      }
+
+      // Tính từng câu Đúng/Sai Phần II (dạng 3/4, 2/4...)
+      for (let q = 0; q < n2; q++) {
+        const kRow = (ver.tf && Array.isArray(ver.tf[q])) ? ver.tf[q] : [];
+        const aRow = (rec && rec.ans && rec.ans.p2 && Array.isArray(rec.ans.p2[q])) ? rec.ans.p2[q] : [];
+        let subOk = 0;
+        for (let r = 0; r < 4; r++) {
+          const kv = kRow[r];
+          const av = aRow[r];
+          if (kv === 'DS' || kv === 'SD') subOk++;
+          else if ((kv === 'D' || kv === 'S') && av === kv) subOk++;
+        }
+        p2Badges.push(subOk + '/4');
+      }
+
+      // Tính số câu đúng Phần III
+      for (let q = 0; q < n3; q++) {
+        const kv = ver.num ? normNumStr(ver.num[q]) : '';
+        const av = (rec && rec.ans && rec.ans.p3) ? normNumStr(rec.ans.p3[q]) : '';
+        if (kv === '*') {
+          ok3++;
+        } else if (kv !== '' && av !== '') {
+          const kn = Number(kv), an = Number(av);
+          if ((isFinite(kn) && isFinite(an) && Math.abs(kn - an) < 1e-6) || kv === av) ok3++;
+        }
+      }
+    }
+
+    const totalVal = rec && rec.total != null ? rec.total : 0;
+    const p1Pts = (rec && Array.isArray(rec.parts) && rec.parts[0] != null) ? rec.parts[0] : 0;
+    const p2Pts = (rec && Array.isArray(rec.parts) && rec.parts[1] != null) ? rec.parts[1] : 0;
+    const p3Pts = (rec && Array.isArray(rec.parts) && rec.parts[2] != null) ? rec.parts[2] : 0;
+
+    return {
+      total: fmt2(totalVal),
+      p1Stat: ok1 + '/' + n1,
+      p1Pts: fmt2(p1Pts),
+      p2Badges: p2Badges.length ? p2Badges : ['0/4'],
+      p2Pts: fmt2(p2Pts),
+      p3Stat: ok3 + '/' + n3,
+      p3Pts: fmt2(p3Pts)
+    };
+  }
+
+  function renderCleanTopScoreCard() {
+    if (resEdit.hidden) return;
+    const card = document.getElementById('ntmixTopScoreCard');
+    if (!card) return;
+
+    const d = computeCleanScoreData();
+    const badgesHtml = d.p2Badges
+      .map(b => '<span class="nt3-badge">' + b + '</span>')
+      .join('');
+
+    card.innerHTML =
+      '<div class="nt3-left">' +
+        '<div class="nt3-lbl">TỔNG ĐIỂM</div>' +
+        '<div class="nt3-total">' + d.total + '</div>' +
+      '</div>' +
+      '<div class="nt3-right">' +
+        '<div class="nt3-row">' +
+          '<div class="nt3-row-l"><span class="nt3-p">P1</span><span class="nt3-stat">' + d.p1Stat + '</span></div>' +
+          '<span class="nt3-pts">' + d.p1Pts + '</span>' +
+        '</div>' +
+        '<div class="nt3-row">' +
+          '<div class="nt3-row-l"><span class="nt3-p">P2</span><span class="nt3-badges">' + badgesHtml + '</span></div>' +
+          '<span class="nt3-pts">' + d.p2Pts + '</span>' +
+        '</div>' +
+        '<div class="nt3-row">' +
+          '<div class="nt3-row-l"><span class="nt3-p">P3</span><span class="nt3-stat">' + d.p3Stat + '</span></div>' +
+          '<span class="nt3-pts">' + d.p3Pts + '</span>' +
+        '</div>' +
+      '</div>';
+  }
+
+  // Ghi đè giao diện thẻ #ntmixTopScoreCard ngay sau khi được chèn
+  const obs = new MutationObserver(function() {
+    const card = document.getElementById('ntmixTopScoreCard');
+    if (card && !card.querySelector('.nt3-left')) {
+      renderCleanTopScoreCard();
+    }
+  });
+  obs.observe(reBody, { childList: true, subtree: true });
+
+  const saveBtn = document.getElementById('reSave');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function() {
+      setTimeout(renderCleanTopScoreCard, 150);
+    });
+  }
+})();
+</script>
 </body>
 </html>
