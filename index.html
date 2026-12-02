@@ -15753,5 +15753,50 @@ let qrState = { kind: 'idle' },
   }
 })();
 </script>
+<!-- --- ẨN KHỐI TỔNG ĐIỂM CŨ BÊN DƯỚI PHIẾU CHẤM (ĐỘC LẬP 100%) --- -->
+<script>
+(function() {
+  const resEdit = document.getElementById('resEdit');
+  const reBody = document.getElementById('reBody');
+  if (!resEdit || !reBody) return;
+
+  function hideDuplicateBottomScoreBlocks() {
+    if (resEdit.hidden) return;
+    const topCard = document.getElementById('ntmixTopScoreCard');
+
+    // Tìm các khối chứa chữ "TỔNG ĐIỂM" nằm bên dưới khối tổng điểm phía trên (#ntmixTopScoreCard)
+    const allDivs = reBody.querySelectorAll('div, section, article');
+    allDivs.forEach(function(el) {
+      if (!el || el.id === 'ntmixTopScoreCard') return;
+      if (topCard && topCard.contains(el)) return;
+      if (el.querySelector && el.querySelector('#ntmixTopScoreCard')) return;
+
+      const txt = (el.innerText || el.textContent || '').trim();
+      // Chỉ nhắm vào các khối điểm tổng hợp có chữ TỔNG ĐIỂM và P1 / P2 / P3, tránh ẩn nhầm phần chọn đáp án bên dưới
+      const hasTotal = /\btổng\s*điểm\b/i.test(txt);
+      const hasParts = /\bp1\b/i.test(txt) && /\bp2\b/i.test(txt);
+      if (hasTotal && hasParts && txt.length < 320) {
+        // Kiểm tra xem khối này có nằm sau ảnh/canvas phiếu chấm không
+        const sheetEl = reBody.querySelector('img, canvas');
+        const isAfterSheet = !sheetEl || Boolean(sheetEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (isAfterSheet) {
+          el.style.setProperty('display', 'none', 'important');
+        }
+      }
+    });
+  }
+
+  const obs = new MutationObserver(function() {
+    setTimeout(hideDuplicateBottomScoreBlocks, 40);
+  });
+  obs.observe(reBody, { childList: true, subtree: true });
+
+  document.addEventListener('click', function(e) {
+    if (e.target.closest('[data-edit], #btnPrevPaper, #btnNextPaper, #reSave')) {
+      setTimeout(hideDuplicateBottomScoreBlocks, 80);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
