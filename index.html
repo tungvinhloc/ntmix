@@ -14,9 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Itim&display=swap">
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js" defer></script>
 <style>
 /* Bố cục: một cột, thanh tab dưới cùng; nền ô li vở; điểm viết tay bằng bút đỏ. */
 :root {
@@ -14705,7 +14705,7 @@ let qrState = { kind: 'idle' },
 })();
 </script>
 <!-- --- XUẤT HÌNH ẢNH QRCODE ĐÁP ÁN TẤT CẢ MÃ ĐỀ & CHIA SẺ (ĐỘC LẬP 100%) --- -->
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js" defer></script>
 <style>
   .qr-exp-bg {
     position: fixed;
@@ -15170,632 +15170,172 @@ let qrState = { kind: 'idle' },
   }, 300);
 })();
 </script>
-<!-- --- NÚT MŨI TÊN CHUYỂN BÀI TRONG MÀN HÌNH XEM / SỬA BÀI (ĐỘC LẬP 100%) --- -->
+<!-- --- GỘP NHẸ MÀN HÌNH XEM / SỬA BÀI (1 OBSERVER CÓ CHỐT CHẶN VÒNG LẶP) --- -->
 <style>
-  .ntmix-pager-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 10px;
-    margin-bottom: 12px;
-    border-radius: 12px;
-    border: 1px solid var(--line);
-    background: var(--card);
-  }
-  .ntmix-pager-btn {
-    min-height: 38px;
-    padding: 0 12px;
-    border-radius: 9px;
-    border: 1px solid var(--line);
-    background: var(--bg);
-    color: var(--fg);
-    font-weight: 700;
-    font-size: 13.5px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .ntmix-pager-btn:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .ntmix-pager-info {
-    font-size: 13.5px;
-    font-weight: 800;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-  }
+  .ntmix-pager-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;margin-bottom:10px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+  .ntmix-pager-btn{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-weight:700;font-size:13px;cursor:pointer}
+  .ntmix-pager-btn:disabled{opacity:.4;cursor:default}
+  .ntmix-pager-info{font-size:13px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+  #ntmixTopScoreCard{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;margin-bottom:12px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+  .nt3-left{display:flex;flex-direction:column;justify-content:center;min-width:92px;padding-right:12px;border-right:1px solid rgba(255,255,255,.08)}
+  .nt3-lbl{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:2px}
+  .nt3-total{font-size:28px;line-height:1.05;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+  .nt3-right{flex:1;display:flex;flex-direction:column;gap:5px}
+  .nt3-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:20px}
+  .nt3-row-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .nt3-p{font-size:13px;font-weight:800;color:var(--muted);min-width:22px}
+  .nt3-stat{font-size:13px;font-weight:700;color:#e5e7eb;font-variant-numeric:tabular-nums}
+  .nt3-badges{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .nt3-badge{padding:2px 6px;border-radius:6px;background:rgba(242,116,56,.16);border:1px solid rgba(242,116,56,.25);color:#d6b8a8;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+  .nt3-pts{font-size:14px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
 </style>
-
 <script>
-(function() {
+(function(){
   const resEdit = document.getElementById('resEdit');
   const reBody = document.getElementById('reBody');
   if (!resEdit || !reBody) return;
 
-  function getOrderedIdsInCurrentBatch() {
-    try {
-      const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null');
-      const allRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
-      const activeLid = (lists && lists.active) || (lists && lists.items && lists.items[0] && lists.items[0].id) || 'l1';
-      const firstLid = (lists && lists.items && lists.items[0] && lists.items[0].id) || 'l1';
+  let busy = false;
+  let rafId = 0;
 
-      // Ưu tiên lấy đúng thứ tự đang hiển thị trong danh sách Kết quả nếu đang mở
-      const domBtns = Array.prototype.slice.call(document.querySelectorAll('#resCard button[data-edit]'));
-      if (domBtns.length) {
-        return domBtns.map(b => String(b.dataset.edit));
-      }
+  const fmt2 = n => (isFinite(Number(n)) ? (Math.round(Number(n)*100)/100).toFixed(2) : '0.00');
+  const normNum = s => String(s == null ? '' : s).trim().replace(/\s+/g,'').replace(',','.');
 
-      return allRes
-        .filter(r => (r.lid || firstLid) === activeLid)
-        .map(r => String(r.id));
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function currentEditingId() {
-    try {
-      const curList = document.querySelectorAll('#resCard button[data-edit]');
-      const saveBtn = document.getElementById('reSave');
-      if (saveBtn && saveBtn.dataset.curId) return String(saveBtn.dataset.curId);
-      if (curList.length) return String(curList[0].dataset.edit);
-    } catch (e) {}
-    return null;
-  }
-
-  // Ghi nhận id bài đang mở khi bấm vào nút "Xem và sửa bài" hoặc ảnh tên
-  document.addEventListener('click', function(e) {
-    const trigger = e.target.closest('[data-edit]');
-    if (!trigger) return;
+  document.addEventListener('click', function(e){
+    const tr = e.target.closest('[data-edit]');
     const saveBtn = document.getElementById('reSave');
-    if (saveBtn) saveBtn.dataset.curId = String(trigger.dataset.edit);
+    if (tr && saveBtn) saveBtn.dataset.curId = String(tr.dataset.edit);
   }, true);
 
-  function renderPager() {
-    if (resEdit.hidden) return;
-    if (document.getElementById('ntmixPagerBar')) return;
-
-    const ids = getOrderedIdsInCurrentBatch();
-    if (!ids.length) return;
-
-    const saveBtn = document.getElementById('reSave');
-    let curId = (saveBtn && saveBtn.dataset.curId) || '';
-    let idx = ids.indexOf(String(curId));
-    if (idx < 0) idx = 0;
-
-    const prevId = idx > 0 ? ids[idx - 1] : null;
-    const nextId = idx < ids.length - 1 ? ids[idx + 1] : null;
-
-    const bar = document.createElement('div');
-    bar.className = 'ntmix-pager-bar';
-    bar.id = 'ntmixPagerBar';
-    bar.innerHTML =
-      '<button type="button" class="ntmix-pager-btn" id="btnPrevPaper" ' + (prevId ? '' : 'disabled') + '>‹ Bài trước</button>' +
-      '<span class="ntmix-pager-info">Bài ' + (idx + 1) + ' / ' + ids.length + '</span>' +
-      '<button type="button" class="ntmix-pager-btn" id="btnNextPaper" ' + (nextId ? '' : 'disabled') + '>Bài tiếp ›</button>';
-
-    reBody.insertBefore(bar, reBody.firstChild);
-
-    function openTargetPaper(targetId) {
-      if (!targetId) return;
-      if (saveBtn) saveBtn.dataset.curId = String(targetId);
-      const rowBtn = document.querySelector('#resCard button[data-edit="' + targetId + '"]');
-      if (rowBtn) {
-        rowBtn.click();
-      }
-    }
-
-    const prevBtn = document.getElementById('btnPrevPaper');
-    const nextBtn = document.getElementById('btnNextPaper');
-    if (prevBtn && prevId) {
-      prevBtn.addEventListener('click', function() { openTargetPaper(prevId); });
-    }
-    if (nextBtn && nextId) {
-      nextBtn.addEventListener('click', function() { openTargetPaper(nextId); });
-    }
+  function getIds(){
+    try{
+      const btns = Array.from(document.querySelectorAll('#resCard button[data-edit]'));
+      if (btns.length) return btns.map(b => String(b.dataset.edit));
+      const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null');
+      const allRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
+      const lid = (lists && lists.active) || (lists && lists.items && lists.items[0] && lists.items[0].id) || 'l1';
+      const firstLid = (lists && lists.items && lists.items[0] && lists.items[0].id) || 'l1';
+      return allRes.filter(r => (r.lid || firstLid) === lid).map(r => String(r.id));
+    }catch(e){ return []; }
   }
 
-  const obs = new MutationObserver(function() {
-    renderPager();
-  });
-  obs.observe(reBody, { childList: true });
-})();
-</script>
-<!-- --- ĐƯA KHỐI TỔNG ĐIỂM & P1, P2, P3 LÊN PHÍA TRÊN PHIẾU (ĐỘC LẬP 100%) --- -->
-<style>
-  .ntmix-top-score-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 12px 14px;
-    margin-bottom: 12px;
-    border-radius: 14px;
-    border: 1px solid var(--line);
-    background: var(--card);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-  }
-  .ntmix-top-score-left {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 92px;
-  }
-  .ntmix-top-score-lbl {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    text-transform: uppercase;
-  }
-  .ntmix-top-score-val {
-    font-size: 28px;
-    line-height: 1.05;
-    font-weight: 900;
-    color: var(--accent, #f27438);
-    font-variant-numeric: tabular-nums;
-  }
-  .ntmix-top-score-right {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--fg);
-  }
-  .ntmix-top-score-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .ntmix-top-score-part {
-    color: var(--muted);
-    font-weight: 600;
-  }
-  .ntmix-top-score-pts {
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-    color: var(--fg);
-  }
-</style>
-
-<script>
-(function() {
-  const resEdit = document.getElementById('resEdit');
-  const reBody = document.getElementById('reBody');
-  if (!resEdit || !reBody) return;
-
-  function fmtViNum(val) {
-    const n = Number(val);
-    if (!isFinite(n)) return '0';
-    return String(Math.round(n * 100) / 100).replace('.', ',');
-  }
-
-  function extractScoreInfoFromBody() {
-    let totalText = '';
-    let p1Text = '';
-    let p2Text = '';
-    let p3Text = '';
-
-    // Tìm các khối/dòng điểm hiện có trong reBody
-    const allEls = reBody.querySelectorAll('div, span, p, strong, b');
-    allEls.forEach(function(el) {
-      if (el.closest('#ntmixTopScoreCard')) return;
-      const txt = (el.textContent || '').trim();
-      if (!txt || txt.length > 80) return;
-
-      if (/^tổng\s*điểm$/i.test(txt)) {
-        const next = el.nextElementSibling;
-        if (next && next.textContent) totalText = next.textContent.trim();
-      }
-      if (/p1\s*\(/i.test(txt) && txt.length < 45) {
-        const parentRow = el.parentElement;
-        if (parentRow && !p1Text) {
-          const m = parentRow.textContent.replace(txt, '').trim();
-          if (m) p1Text = m;
-        }
-      }
-      if (/p2\s*\(/i.test(txt) && txt.length < 45) {
-        const parentRow = el.parentElement;
-        if (parentRow && !p2Text) {
-          const m = parentRow.textContent.replace(txt, '').trim();
-          if (m) p2Text = m;
-        }
-      }
-      if (/p3\s*\(/i.test(txt) && txt.length < 45) {
-        const parentRow = el.parentElement;
-        if (parentRow && !p3Text) {
-          const m = parentRow.textContent.replace(txt, '').trim();
-          if (m) p3Text = m;
-        }
-      }
-    });
-
-    // Nếu chưa tìm thấy qua text DOM, lấy trực tiếp từ dữ liệu lưu trong localStorage
-    if (!totalText) {
-      try {
-        const saveBtn = document.getElementById('reSave');
-        const curId = saveBtn && saveBtn.dataset.curId;
-        const allRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
-        const rec = curId ? allRes.find(r => String(r.id) === String(curId)) : null;
-        if (rec) {
-          totalText = fmtViNum(rec.total);
-          if (Array.isArray(rec.parts)) {
-            if (!p1Text && rec.parts[0] != null) p1Text = fmtViNum(rec.parts[0]) + ' đ';
-            if (!p2Text && rec.parts[1] != null) p2Text = fmtViNum(rec.parts[1]) + ' đ';
-            if (!p3Text && rec.parts[2] != null) p3Text = fmtViNum(rec.parts[2]) + ' đ';
-          }
-        }
-      } catch (e) {}
-    }
-
-    return {
-      total: totalText || '0',
-      p1: p1Text || '0 đ',
-      p2: p2Text || '0 đ',
-      p3: p3Text || '0 đ'
-    };
-  }
-
-  function placeScoreCardAboveSheet() {
-    if (resEdit.hidden) return;
-    const oldCard = document.getElementById('ntmixTopScoreCard');
-    if (oldCard) oldCard.remove();
-
-    const info = extractScoreInfoFromBody();
-    const card = document.createElement('div');
-    card.className = 'ntmix-top-score-card';
-    card.id = 'ntmixTopScoreCard';
-    card.innerHTML =
-      '<div class="ntmix-top-score-left">' +
-        '<span class="ntmix-top-score-lbl">TỔNG ĐIỂM</span>' +
-        '<span class="ntmix-top-score-val">' + info.total + '</span>' +
-      '</div>' +
-      '<div class="ntmix-top-score-right">' +
-        '<div class="ntmix-top-score-row"><span class="ntmix-top-score-part">P1 (Trắc nghiệm)</span><span class="ntmix-top-score-pts">' + info.p1 + '</span></div>' +
-        '<div class="ntmix-top-score-row"><span class="ntmix-top-score-part">P2 (Đúng / Sai)</span><span class="ntmix-top-score-pts">' + info.p2 + '</span></div>' +
-        '<div class="ntmix-top-score-row"><span class="ntmix-top-score-part">P3 (Điền số)</span><span class="ntmix-top-score-pts">' + info.p3 + '</span></div>' +
-      '</div>';
-
-    // Đặt ngay phía trên ảnh phiếu (nếu có nút chuyển bài thì đặt sau thanh chuyển bài, trước ảnh phiếu)
-    const pagerBar = document.getElementById('ntmixPagerBar');
-    const sheetImg = reBody.querySelector('img, canvas');
-    if (sheetImg && sheetImg.parentElement) {
-      const targetAnchor = sheetImg.closest('.re-sheet-wrap, .re-img-box, figure') || sheetImg;
-      if (targetAnchor.parentElement === reBody) {
-        reBody.insertBefore(card, targetAnchor);
-        return;
-      }
-    }
-
-    if (pagerBar && pagerBar.nextSibling) {
-      reBody.insertBefore(card, pagerBar.nextSibling);
-    } else {
-      reBody.insertBefore(card, reBody.firstChild);
-    }
-  }
-
-  const obs = new MutationObserver(function() {
-    setTimeout(placeScoreCardAboveSheet, 20);
-  });
-  obs.observe(reBody, { childList: true, subtree: true });
-
-  // Khi thầy sửa đáp án / số báo danh / mã đề và bấm Lưu, cập nhật lại khối điểm phía trên
-  reBody.addEventListener('change', function() {
-    setTimeout(placeScoreCardAboveSheet, 60);
-  });
-  const saveBtn = document.getElementById('reSave');
-  if (saveBtn) {
-    saveBtn.addEventListener('click', function() {
-      setTimeout(placeScoreCardAboveSheet, 120);
-    });
-  }
-})();
-</script>
-<!-- --- KHỐI TỔNG ĐIỂM GỌN ĐẸP CHUẨN HÌNH 3 (P1 SỐ CÂU ĐÚNG, P2 HUY HIỆU TỪNG CÂU, P3 SỐ CÂU ĐÚNG) --- -->
-<style>
-  #ntmixTopScoreCard {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 14px !important;
-    padding: 13px 16px !important;
-    margin-bottom: 12px !important;
-    border-radius: 16px !important;
-    border: 1px solid var(--line) !important;
-    background: var(--card) !important;
-  }
-  .nt3-left {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 96px;
-    padding-right: 12px;
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .nt3-lbl {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    text-transform: uppercase;
-    margin-bottom: 3px;
-  }
-  .nt3-total {
-    font-size: 30px;
-    line-height: 1.05;
-    font-weight: 900;
-    color: #ffffff;
-    font-variant-numeric: tabular-nums;
-  }
-  .nt3-right {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .nt3-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 22px;
-  }
-  .nt3-row-l {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .nt3-p {
-    font-size: 13.5px;
-    font-weight: 800;
-    color: var(--muted);
-    min-width: 22px;
-  }
-  .nt3-stat {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: #e5e7eb;
-    font-variant-numeric: tabular-nums;
-  }
-  .nt3-badges {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-  .nt3-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: rgba(242, 116, 56, 0.16);
-    border: 1px solid rgba(242, 116, 56, 0.25);
-    color: #d6b8a8;
-    font-size: 12.5px;
-    font-weight: 800;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-  }
-  .nt3-pts {
-    font-size: 14.5px;
-    font-weight: 900;
-    color: #ffffff;
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-  }
-</style>
-
-<script>
-(function() {
-  const resEdit = document.getElementById('resEdit');
-  const reBody = document.getElementById('reBody');
-  if (!resEdit || !reBody) return;
-
-  function fmt2(n) {
-    const v = Number(n);
-    if (!isFinite(v)) return '0.00';
-    return (Math.round(v * 100) / 100).toFixed(2);
-  }
-
-  function normNumStr(s) {
-    return String(s == null ? '' : s).trim().replace(/\s+/g, '').replace(',', '.');
-  }
-
-  function computeCleanScoreData() {
-    let rec = null;
-    let cfg = null;
-
-    try {
+  function buildScoreHtml(){
+    let rec = null, cfg = null;
+    try{
       const saveBtn = document.getElementById('reSave');
       const curId = saveBtn && saveBtn.dataset.curId;
       const allRes = JSON.parse(localStorage.getItem('omr.results2') || '[]');
       const lists = JSON.parse(localStorage.getItem('omr.lists') || 'null');
       const curCfg = JSON.parse(localStorage.getItem('omr.cfg2') || 'null');
-
-      if (curId) {
-        rec = allRes.find(r => String(r.id) === String(curId)) || null;
-      }
-      if (!rec && allRes.length) {
-        rec = allRes[0];
-      }
-
-      if (lists && Array.isArray(lists.items)) {
+      rec = (curId && allRes.find(r => String(r.id) === String(curId))) || allRes[0] || null;
+      if (lists && Array.isArray(lists.items)){
         const lid = (rec && rec.lid) || lists.active;
         const b = lists.items.find(x => x.id === lid);
         if (b && b.cfg) cfg = b.cfg;
       }
-      if (!cfg) cfg = curCfg || { n1: 12, n2: 4, n3: 6, versions: [] };
-    } catch (e) {}
+      if (!cfg) cfg = curCfg || { n1:0, n2:0, n3:0, versions:[] };
+    }catch(e){}
 
-    const n1 = (cfg && cfg.n1) || 0;
-    const n2 = (cfg && cfg.n2) || 0;
-    const n3 = (cfg && cfg.n3) || 0;
-
-    // Đọc lựa chọn hiện tại ngay trên giao diện sửa bài (nếu thầy vừa bấm đổi đáp án)
-    const codeInput = reBody.querySelector('input[data-field="code"], input[placeholder*="Mã đề"]');
-    const curCode = (codeInput && codeInput.value.trim()) || (rec && rec.code) || '';
-    const ver = (cfg && Array.isArray(cfg.versions))
-      ? (cfg.versions.find(v => String(v.code).trim() === String(curCode).trim()) || cfg.versions[0])
-      : null;
+    const n1 = (cfg && cfg.n1) || 0, n2 = (cfg && cfg.n2) || 0, n3 = (cfg && cfg.n3) || 0;
+    const codeInp = reBody.querySelector('input[data-field="code"], input[placeholder*="Mã đề"]');
+    const code = (codeInp && codeInp.value.trim()) || (rec && rec.code) || '';
+    const ver = (cfg && Array.isArray(cfg.versions)) ? (cfg.versions.find(v => String(v.code).trim() === String(code).trim()) || cfg.versions[0]) : null;
 
     let ok1 = 0, ok3 = 0;
-    const p2Badges = [];
-
-    if (ver) {
-      // Tính số câu đúng Phần I
-      for (let q = 0; q < n1; q++) {
-        const key = ver.mcq ? ver.mcq[q] : null;
-        const ans = (rec && rec.ans && rec.ans.p1) ? rec.ans.p1[q] : null;
-        if (Array.isArray(key) && key.length === 4) {
-          ok1++;
-        } else if (ans != null && ans >= 0) {
-          if (Array.isArray(key) ? key.includes(ans) : key === ans) ok1++;
-        }
+    const badges = [];
+    if (ver){
+      for (let q = 0; q < n1; q++){
+        const k = ver.mcq && ver.mcq[q], a = rec && rec.ans && rec.ans.p1 && rec.ans.p1[q];
+        if ((Array.isArray(k) && k.length === 4) || (a != null && a >= 0 && (Array.isArray(k) ? k.includes(a) : k === a))) ok1++;
       }
-
-      // Tính từng câu Đúng/Sai Phần II (dạng 3/4, 2/4...)
-      for (let q = 0; q < n2; q++) {
-        const kRow = (ver.tf && Array.isArray(ver.tf[q])) ? ver.tf[q] : [];
-        const aRow = (rec && rec.ans && rec.ans.p2 && Array.isArray(rec.ans.p2[q])) ? rec.ans.p2[q] : [];
-        let subOk = 0;
-        for (let r = 0; r < 4; r++) {
-          const kv = kRow[r];
-          const av = aRow[r];
-          if (kv === 'DS' || kv === 'SD') subOk++;
-          else if ((kv === 'D' || kv === 'S') && av === kv) subOk++;
+      for (let q = 0; q < n2; q++){
+        const kr = (ver.tf && ver.tf[q]) || [], ar = (rec && rec.ans && rec.ans.p2 && rec.ans.p2[q]) || [];
+        let sub = 0;
+        for (let r = 0; r < 4; r++){
+          if (kr[r] === 'DS' || kr[r] === 'SD' || ((kr[r] === 'D' || kr[r] === 'S') && ar[r] === kr[r])) sub++;
         }
-        p2Badges.push(subOk + '/4');
+        badges.push(sub + '/4');
       }
-
-      // Tính số câu đúng Phần III
-      for (let q = 0; q < n3; q++) {
-        const kv = ver.num ? normNumStr(ver.num[q]) : '';
-        const av = (rec && rec.ans && rec.ans.p3) ? normNumStr(rec.ans.p3[q]) : '';
-        if (kv === '*') {
-          ok3++;
-        } else if (kv !== '' && av !== '') {
-          const kn = Number(kv), an = Number(av);
-          if ((isFinite(kn) && isFinite(an) && Math.abs(kn - an) < 1e-6) || kv === av) ok3++;
-        }
+      for (let q = 0; q < n3; q++){
+        const kv = ver.num && normNum(ver.num[q]), av = rec && rec.ans && rec.ans.p3 && normNum(rec.ans.p3[q]);
+        if (kv === '*' || (kv && av && (Math.abs(Number(kv) - Number(av)) < 1e-6 || kv === av))) ok3++;
       }
     }
 
-    const totalVal = rec && rec.total != null ? rec.total : 0;
-    const p1Pts = (rec && Array.isArray(rec.parts) && rec.parts[0] != null) ? rec.parts[0] : 0;
-    const p2Pts = (rec && Array.isArray(rec.parts) && rec.parts[1] != null) ? rec.parts[1] : 0;
-    const p3Pts = (rec && Array.isArray(rec.parts) && rec.parts[2] != null) ? rec.parts[2] : 0;
+    const total = rec && rec.total != null ? rec.total : 0;
+    const p1 = rec && rec.parts && rec.parts[0] != null ? rec.parts[0] : 0;
+    const p2 = rec && rec.parts && rec.parts[1] != null ? rec.parts[1] : 0;
+    const p3 = rec && rec.parts && rec.parts[2] != null ? rec.parts[2] : 0;
 
-    return {
-      total: fmt2(totalVal),
-      p1Stat: ok1 + '/' + n1,
-      p1Pts: fmt2(p1Pts),
-      p2Badges: p2Badges.length ? p2Badges : ['0/4'],
-      p2Pts: fmt2(p2Pts),
-      p3Stat: ok3 + '/' + n3,
-      p3Pts: fmt2(p3Pts)
-    };
-  }
-
-  function renderCleanTopScoreCard() {
-    if (resEdit.hidden) return;
-    const card = document.getElementById('ntmixTopScoreCard');
-    if (!card) return;
-
-    const d = computeCleanScoreData();
-    const badgesHtml = d.p2Badges
-      .map(b => '<span class="nt3-badge">' + b + '</span>')
-      .join('');
-
-    card.innerHTML =
-      '<div class="nt3-left">' +
-        '<div class="nt3-lbl">TỔNG ĐIỂM</div>' +
-        '<div class="nt3-total">' + d.total + '</div>' +
-      '</div>' +
+    return (
+      '<div class="nt3-left"><div class="nt3-lbl">TỔNG ĐIỂM</div><div class="nt3-total">' + fmt2(total) + '</div></div>' +
       '<div class="nt3-right">' +
-        '<div class="nt3-row">' +
-          '<div class="nt3-row-l"><span class="nt3-p">P1</span><span class="nt3-stat">' + d.p1Stat + '</span></div>' +
-          '<span class="nt3-pts">' + d.p1Pts + '</span>' +
-        '</div>' +
-        '<div class="nt3-row">' +
-          '<div class="nt3-row-l"><span class="nt3-p">P2</span><span class="nt3-badges">' + badgesHtml + '</span></div>' +
-          '<span class="nt3-pts">' + d.p2Pts + '</span>' +
-        '</div>' +
-        '<div class="nt3-row">' +
-          '<div class="nt3-row-l"><span class="nt3-p">P3</span><span class="nt3-stat">' + d.p3Stat + '</span></div>' +
-          '<span class="nt3-pts">' + d.p3Pts + '</span>' +
-        '</div>' +
-      '</div>';
+        '<div class="nt3-row"><div class="nt3-row-l"><span class="nt3-p">P1</span><span class="nt3-stat">' + ok1 + '/' + n1 + '</span></div><span class="nt3-pts">' + fmt2(p1) + '</span></div>' +
+        '<div class="nt3-row"><div class="nt3-row-l"><span class="nt3-p">P2</span><span class="nt3-badges">' + (badges.length ? badges : ['0/4']).map(b => '<span class="nt3-badge">' + b + '</span>').join('') + '</span></div><span class="nt3-pts">' + fmt2(p2) + '</span></div>' +
+        '<div class="nt3-row"><div class="nt3-row-l"><span class="nt3-p">P3</span><span class="nt3-stat">' + ok3 + '/' + n3 + '</span></div><span class="nt3-pts">' + fmt2(p3) + '</span></div>' +
+      '</div>'
+    );
   }
 
-  // Ghi đè giao diện thẻ #ntmixTopScoreCard ngay sau khi được chèn
-  const obs = new MutationObserver(function() {
-    const card = document.getElementById('ntmixTopScoreCard');
-    if (card && !card.querySelector('.nt3-left')) {
-      renderCleanTopScoreCard();
-    }
-  });
-  obs.observe(reBody, { childList: true, subtree: true });
+  function syncEditUi(){
+    if (busy || resEdit.hidden) return;
+    busy = true;
+    try{
+      const ids = getIds();
+      const saveBtn = document.getElementById('reSave');
+      const curId = (saveBtn && saveBtn.dataset.curId) || '';
+      const idx = Math.max(0, ids.indexOf(String(curId)));
+      const prevId = idx > 0 ? ids[idx - 1] : null;
+      const nextId = idx < ids.length - 1 ? ids[idx + 1] : null;
 
-  const saveBtn = document.getElementById('reSave');
-  if (saveBtn) {
-    saveBtn.addEventListener('click', function() {
-      setTimeout(renderCleanTopScoreCard, 150);
-    });
-  }
-})();
-</script>
-<!-- --- ẨN KHỐI TỔNG ĐIỂM CŨ BÊN DƯỚI PHIẾU CHẤM (ĐỘC LẬP 100%) --- -->
-<script>
-(function() {
-  const resEdit = document.getElementById('resEdit');
-  const reBody = document.getElementById('reBody');
-  if (!resEdit || !reBody) return;
-
-  function hideDuplicateBottomScoreBlocks() {
-    if (resEdit.hidden) return;
-    const topCard = document.getElementById('ntmixTopScoreCard');
-
-    // Tìm các khối chứa chữ "TỔNG ĐIỂM" nằm bên dưới khối tổng điểm phía trên (#ntmixTopScoreCard)
-    const allDivs = reBody.querySelectorAll('div, section, article');
-    allDivs.forEach(function(el) {
-      if (!el || el.id === 'ntmixTopScoreCard') return;
-      if (topCard && topCard.contains(el)) return;
-      if (el.querySelector && el.querySelector('#ntmixTopScoreCard')) return;
-
-      const txt = (el.innerText || el.textContent || '').trim();
-      // Chỉ nhắm vào các khối điểm tổng hợp có chữ TỔNG ĐIỂM và P1 / P2 / P3, tránh ẩn nhầm phần chọn đáp án bên dưới
-      const hasTotal = /\btổng\s*điểm\b/i.test(txt);
-      const hasParts = /\bp1\b/i.test(txt) && /\bp2\b/i.test(txt);
-      if (hasTotal && hasParts && txt.length < 320) {
-        // Kiểm tra xem khối này có nằm sau ảnh/canvas phiếu chấm không
-        const sheetEl = reBody.querySelector('img, canvas');
-        const isAfterSheet = !sheetEl || Boolean(sheetEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-        if (isAfterSheet) {
-          el.style.setProperty('display', 'none', 'important');
+      let pager = document.getElementById('ntmixPagerBar');
+      if (ids.length){
+        if (!pager){
+          pager = document.createElement('div');
+          pager.id = 'ntmixPagerBar';
+          pager.className = 'ntmix-pager-bar';
+          reBody.insertBefore(pager, reBody.firstChild);
         }
+        pager.innerHTML =
+          '<button type="button" class="ntmix-pager-btn" id="btnPrevPaper" ' + (prevId ? '' : 'disabled') + '>‹ Bài trước</button>' +
+          '<span class="ntmix-pager-info">Bài ' + (idx + 1) + ' / ' + ids.length + '</span>' +
+          '<button type="button" class="ntmix-pager-btn" id="btnNextPaper" ' + (nextId ? '' : 'disabled') + '>Bài tiếp ›</button>';
+        const bPrev = document.getElementById('btnPrevPaper');
+        const bNext = document.getElementById('btnNextPaper');
+        if (bPrev && prevId) bPrev.onclick = () => { if (saveBtn) saveBtn.dataset.curId = prevId; const el = document.querySelector('#resCard button[data-edit="' + prevId + '"]'); if (el) el.click(); };
+        if (bNext && nextId) bNext.onclick = () => { if (saveBtn) saveBtn.dataset.curId = nextId; const el = document.querySelector('#resCard button[data-edit="' + nextId + '"]'); if (el) el.click(); };
       }
-    });
+
+      let card = document.getElementById('ntmixTopScoreCard');
+      if (!card){
+        card = document.createElement('div');
+        card.id = 'ntmixTopScoreCard';
+        const sheet = reBody.querySelector('img, canvas');
+        const anchor = sheet && sheet.parentElement === reBody ? sheet : (pager && pager.nextSibling);
+        reBody.insertBefore(card, anchor || reBody.firstChild);
+      }
+      card.innerHTML = buildScoreHtml();
+
+      const sheetEl = reBody.querySelector('img, canvas');
+      Array.from(reBody.children).forEach(ch => {
+        if (ch === pager || ch === card || ch === sheetEl) return;
+        if (sheetEl && !(sheetEl.compareDocumentPosition(ch) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+        const t = (ch.textContent || '').trim();
+        if (t.length < 240 && /tổng\s*điểm/i.test(t) && /p1/i.test(t) && /p2/i.test(t)){
+          ch.style.display = 'none';
+        }
+      });
+    } finally {
+      busy = false;
+    }
   }
 
-  const obs = new MutationObserver(function() {
-    setTimeout(hideDuplicateBottomScoreBlocks, 40);
+  const obs = new MutationObserver(() => {
+    if (busy) return;
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(syncEditUi);
   });
-  obs.observe(reBody, { childList: true, subtree: true });
-
-  document.addEventListener('click', function(e) {
-    if (e.target.closest('[data-edit], #btnPrevPaper, #btnNextPaper, #reSave')) {
-      setTimeout(hideDuplicateBottomScoreBlocks, 80);
-    }
-  }, true);
+  obs.observe(reBody, { childList: true });
 })();
 </script>
 </body>
